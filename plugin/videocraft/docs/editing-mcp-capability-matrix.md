@@ -2,7 +2,7 @@
 
 Scope: the approved NAS editing workflow, as exposed by the single Streamable HTTP MCP surface. Updated 2026-11-23 to the remote HTTP tool contract and the `videocraft-edit` workflow requirements. Remote transcription is implemented, verified in development with a real model, and deployed and verified live in the test environment. Hard-subtitle burning is a constrained remote tool as of 2026-11-11; no workflow step requires SSH or a server-side CLI. The 2026-11-21 containerization increment (decision B, ADR-0004) adds pure-additive `pools` / `deployment` / `all_ok` to selfcheck and derives container-mode `core_ok` / `asr.status` from the asr pool's `model_ready`; existing field types/enums, tool signatures, timeouts and error codes are unchanged, and host-mode (compatibility) semantics are unchanged.
 
-| Workflow stage | Core capability | Remote HTTP capability | Classification | Evidence / remaining validation |
+| Workflow stage | Core capability (local) | Remote HTTP capability | Classification | Evidence / remaining validation |
 |---|---|---|---|---|
 | Environment, worker and storage health | `selfcheck` | `videocraft_selfcheck`, `storage_probe` | Remote required | `tests/test_remote_tools.py`, live test MCP selfcheck and probe |
 | Raw inventory and output baseline | local filesystem tools | `list_directory` | Remote required | `tests/test_remote_tools.py`; live project listing and pagination |
@@ -53,4 +53,5 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 | `cancel_job` | `job_id` | `ok` / `state` / `accepted` | queued 任务原子取消且不产生产物 |
 
 连接：`http://192.168.88.4:8000/mcp`，`oauth: false` + 静态 Bearer（令牌只在环境变量中，不进文件、命令行、日志）。命名空间 `test`。客户端经 SMB 顺畅访问 NAS 音视频，不安装任何操作系统自带工具以外的工具。
+
 
