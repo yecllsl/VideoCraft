@@ -12,7 +12,7 @@
 ### 环境现状（2026-11-05 核查与对齐）
 
 - 服务端开发、测试两个 checkout 均停在 `0f3b440`（默认帧率 60 fps），工作区干净；2026-11-05 已把测试环境 git 历史快进对齐，服务未重启。MCP / Worker 常驻服务的运行目录是 `/opt/videocraft`。
-- 服务端开发环境不设常驻服务；其 SSH stdio 入口 `videocraft-development` 在用户级 `~/.workbuddy/mcp.json` 中默认禁用。客户端项目根的 `opencode.json` / `.mcp.json` 只连接服务端测试环境的 HTTP 服务。
+- 服务端开发环境不设常驻服务；客户端项目根的 `opencode.json` / `.mcp.json` 只连接服务端测试环境的 HTTP 服务。
 - 服务端两环境共用三处 NAS 挂载（raw 只读，projects/output 可写）；写边界由 `[storage].namespace` 的 `dev` / `test` 区分。**2026-11-21 起改为 systemd `.mount` 常驻挂载**（fstab 三行去掉 automount；原件备份 `/root/deploy-backups/fstab-20261121-131141`），测试环境两个服务的 `*.service.d/automount.conf` drop-in 已同步改为 `Requires/After=*.mount`。
 - 核查与对齐记录见 `.scratch/videocraft-workflow/progress.md` 的「2026-11-05 开发环境现状核查」及后一节。
 - 2026-11-07：ASR 候选转写（`transcribe_candidate`）已实现、开发环境真实推理通过，并部署到测试环境完成 live 验收（12/12 preflight + 转写/冲突/取消）。两个 checkout 仍含未提交改动；测试环境 `videocraft.local.toml` 的 `[preview]` 调整为 1 MiB/帧、6 MiB/总。详见 `.scratch/videocraft-workflow/progress.md` 的「2026-11-07 ASR 候选转写部署与验收」。
@@ -48,3 +48,4 @@
 ### 插件分发
 
 面向其他 WorkBuddy 用户的发布要求见 `docs/agents/plugin-distribution.md`，适用范围由 `docs/adr/0001-auth-architecture.md` 定案：面向不支持 `oauth: false` 的规范客户端 / 多用户发布，须先完成该清单第 1 节的服务端 OAuth 授权服务器，否则一律无法完成授权；OpenCode V2 插件一期走静态 Bearer 直连，不以此为前置。
+
