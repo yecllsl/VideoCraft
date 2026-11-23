@@ -1,6 +1,6 @@
 # VideoCraft 领域术语表
 
-单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）。约定见 `docs/agents/domain.md`。
+单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补。约定见 `docs/agents/domain.md`。
 
 ## 环境与用户
 
@@ -13,6 +13,10 @@ _Avoid_: 局域网用户（范围含糊）、终端用户、codebuddy / WorkBudd
 _Avoid_: 干净环境（无干净测试机）、临时移开（可逆动作，与永久收敛混淆）
 
 ## 服务端契约与发布
+
+**HTTP 入口**:
+服务端对外提供 MCP 工具面的唯一入口（Streamable HTTP，局域网 URL + Bearer 注入）；本地 stdio 入口与按 harness 分别注册的薄壳已移除（ADR-0005）。
+_Avoid_: 本地 stdio、双模入口、按 harness 的注册薄壳、videocraft-development
 
 **部署命名空间**:
 由服务端 `[storage].namespace` 决定、并投影到 `nas://` URI 首段与 `capabilities.subtitle_namespace` 的部署期事实；一期测试环境固定 `test`，客户端不可配置。
@@ -43,8 +47,8 @@ _Avoid_: 消息队列、Redis、独立调度器（ADR-0004 明确不引入）
 ## 文档与分发
 
 **契约编辑源**:
-`docs/agents/editing-mcp-capability-matrix.md`，唯一可编辑的工具契约正文；`AGENTS.md` 与所有 harness 都指向它。
-_Avoid_: 唯一事实源（未区分编辑 / 副本 / 入口）、`videocraft-contract` reference（那是查阅别名）
+`docs/agents/editing-mcp-capability-matrix.md`，唯一可编辑的工具契约正文；`AGENTS.md` 与插件查阅别名都指向它。
+_Avoid_: 唯一事实源（未区分编辑 / 副本 / 入口）、`videocraft-contract` reference（那是查阅别名）、按 harness 分别维护的契约副本
 
 **随包副本**:
 `plugin/videocraft/docs/editing-mcp-capability-matrix.md`，由契约编辑源生成的只读分发副本，发布前须与编辑源逐字一致。
