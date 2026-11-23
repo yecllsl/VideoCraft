@@ -13,11 +13,12 @@
 
 - 服务端开发、测试两个 checkout 均停在 `0f3b440`（默认帧率 60 fps），工作区干净；2026-11-05 已把测试环境 git 历史快进对齐，服务未重启。MCP / Worker 常驻服务的运行目录是 `/opt/videocraft`。
 - 服务端开发环境不设常驻服务；其 SSH stdio 入口 `videocraft-development` 在用户级 `~/.workbuddy/mcp.json` 中默认禁用。客户端项目根的 `opencode.json` / `.mcp.json` 只连接服务端测试环境的 HTTP 服务。
-- 服务端两环境共用三处 NAS 挂载（raw 只读，projects/output 可写，由 systemd automount 按需挂载）；写边界由 `[storage].namespace` 的 `dev` / `test` 区分。
+- 服务端两环境共用三处 NAS 挂载（raw 只读，projects/output 可写）；写边界由 `[storage].namespace` 的 `dev` / `test` 区分。**2026-11-21 起改为 systemd `.mount` 常驻挂载**（fstab 三行去掉 automount；原件备份 `/root/deploy-backups/fstab-20261121-131141`），测试环境两个服务的 `*.service.d/automount.conf` drop-in 已同步改为 `Requires/After=*.mount`。
 - 核查与对齐记录见 `.scratch/videocraft-workflow/progress.md` 的「2026-11-05 开发环境现状核查」及后一节。
 - 2026-11-07：ASR 候选转写（`transcribe_candidate`）已实现、开发环境真实推理通过，并部署到测试环境完成 live 验收（12/12 preflight + 转写/冲突/取消）。两个 checkout 仍含未提交改动；测试环境 `videocraft.local.toml` 的 `[preview]` 调整为 1 MiB/帧、6 MiB/总。详见 `.scratch/videocraft-workflow/progress.md` 的「2026-11-07 ASR 候选转写部署与验收」。
 - 2026-11-09：智能剪辑契约增量已部署并 live 验收——`transcribe_candidate` 的 `job.result` 含 `words` / `last_word_end`，`submit_assemble` 的 shot 支持 `audio_start`（同源取段时与 `start` 同值）。详见 `.scratch/videocraft-smart-cut/progress.md` 与 `docs/agents/editing-mcp-capability-matrix.md`；任何写操作前先核实两个 checkout 当前状态。
 - 2026-11-12 核查：`burn_subtitles`（第 11 个远程工具）两端均已提交且工作区干净——开发 `11ece3d`（已与 `origin/main` 同步）、测试 `2288bca`（无 remote）；两端这 7 个改动文件内容逐字节一致，HEAD 不同是既有历史分叉，不强行对齐。测试环境常驻服务未重启。认证架构定案见 `docs/adr/0001-auth-architecture.md`。
+- 2026-11-21 容器化形态已就绪（ADR-0004）：单镜像 tag = 构建 checkout 的完整 40 位 HEAD SHA（selfcheck `version`）；compose 四容器——mcp（无 GPU、不挂模型）+ encode ×2 + asr ×1（常驻模型），`var/remote/` 由宿主 bind 承载任务库与产物，NAS 按池最小挂载、常驻 `.mount`。G5（2026-11-21）通过后测试环境已切到 compose 四容器（8000 由容器 MCP 监听），旧 systemd 双单元 disabled；dev `main` 与 `origin/main` 均为 `fb55a06…`。隔离实现的 worktree 与 feature 分支已在合并后删除，逐任务 G4/live 证据迁至 `.scratch/videocraft-isolation/sdd/`；容器化 selfcheck 的 `pools` / `deployment` 纯加法字段与 `asr.status` 口径见能力矩阵，决策见 `docs/adr/0004-containerized-worker-pool-isolation.md`。
 
 ## 开发流程
 

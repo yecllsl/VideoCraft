@@ -39,10 +39,10 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 
 **首次接入或换了客户端环境**：确认令牌已由进程继承、`oauth: false` 仍在、`<available_skills>` 同时列出两个流程 skill、契约文档 `docs/agents/editing-mcp-capability-matrix.md` 存在；IDE 内置 MCP 面板显示「需要认证」时改用 `oauth: false` 的直连客户端（或 PowerShell 静态 Bearer 直连），不要据此判定服务不可用。再确认三处 SMB 共享可读可写（raw 只读）。
 
-调用 `videocraft_selfcheck`，逐项确认；任一不满足即停止并给出可执行文案（区分未连内网 / 服务未启动 / 令牌无效 / NAS 未挂载）：
+调用 `videocraft_selfcheck`，逐项确认；任一不满足即停止并给出可执行文案（区分未连内网 / 服务未启动 / 令牌无效 / NAS 未挂载 / asr 模型未就绪）：
 
-- `ok`、`core_ok`、三个存储根 healthy、worker alive；`capabilities.nvenc.status` 只把 `ok` 视为可用。
-- `tools/list` 含契约文档列出的 11 个工具（含 `burn_subtitles`）；`capabilities.subtitle_namespace` 必须为 `test`；`capabilities.asr.status` 必须为 `configured`。
+- `ok`、`core_ok`、三个存储根 healthy、worker alive；`capabilities.nvenc.status` 只把 `ok` 视为可用。容器化部署会多出纯加法字段 `pools` / `deployment`，且 `asr.status` 由 asr 池的 `model_ready` 推导——判定口径见 `docs/agents/editing-mcp-capability-matrix.md` 的「Deployment口径」；不要因为多出字段就当作契约变更，也不要在技能里复制字段表。
+- `tools/list` 含契约文档列出的 11 个工具（含 `burn_subtitles`）；`capabilities.subtitle_namespace` 必须为 `test`；`capabilities.asr.status` 必须为 `configured`。若为 `unavailable`，说明 asr 池没有 worker 报 `model_ready=true`：等该池就绪（必要时由运维重启 asr 容器）后重跑 selfcheck，不按令牌/NAS 故障排查，也不改客户端配置；若 `pools` 字段缺失（宿主兼容模式），`asr.status` 按原逻辑仍存在，按能力矩阵「Deployment口径」处理，不当成契约变更。
 - 显式调用 `storage_probe`：raw `write_denied=passed`，projects/output 的 create/read/delete/cleanup 均 `passed`。
 - 用 `list_directory` 读取素材清单与输出基线，遍历分页 cursor 至结束；**URI 不带尾部 `/`**；输出基线用项目级 URI（如 `nas://output/test/<项目>`），只给到 `nas://output/test` 会被拒；目录尚不存在时返回空 `entries`，可当基线，且**不代表不可写、不是阻塞**。
 - **开项目验收点**：确定本次唯一项目名（不复用历史），按契约速查的模板提交一段真实 `transcribe_candidate`（`nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`），确认 `queued → succeeded`；这段可直接作为第一段话术的候选产物，不重复提交。项目目录由服务端自动创建，**不预建目录、不新增 MCP 接口、不改写到 `output`**。失败时原样记录 `error_code` / `error_detail` 再按故障表处置，不得自行归因或整体停机。
@@ -96,6 +96,7 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 | `INVALID_URI: empty/dot/dotdot path segment` | `list_directory` 的 URI 带了尾部 `/`，去掉即可 |
 | `INVALID_URI: directory must be within an allowed project` | 非 `raw` 根只给到 namespace 一级（如 `nas://output/test`）；补上项目名 |
 | `INVALID_URI: outputs must be .txt/.srt in one configured project` | 候选输出 URI 结构不合规：层级不足、`namespace` 段错、两个输出不同目录或后缀不对。按契约速查模板写 `nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`；**与项目目录是否存在无关，不要去建目录、改路径或改写到 `output`** |
+| `worker_warning=WORKER_UNAVAILABLE` | 容器化模式目标 kind 所属池无存活 worker；`ok:true` **不代表健康受理**。查 `selfcheck.pools` 对应池 `alive`/`workers[].model_ready`，等待或由运维重启该池后重查任务；不要重复提交同一目标 |
 | `TOOL_TIMEOUT` | CPU 冷加载 >60s；服务端 `sync_tool_timeout_seconds` 应为 180；超时后 worker 仍可能随后发布结果，重试前先查目标 |
 | `PREVIEW_TOO_LARGE` / SSE 事件超限 | 高分辨率帧超过预览预算；减少 `n` 重试或经 SMB 看片；不据此推断画面，也不因此停止流程 |
 | `OUTPUT_EXISTS` / `OUTPUT_CONFLICT` / `INVALID_STORYBOARD` | 独占创建或 storyboard 字段 / 取值不合契约；换唯一命名或按契约速查修正字段。`OUTPUT_CONFLICT` 表示同目标已有活跃任务，轮询该任务而不是重复提交 |

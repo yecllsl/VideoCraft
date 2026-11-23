@@ -1,7 +1,7 @@
 # ADR-0002：部署形态维持原生 systemd，性能增量收敛为 CUDA 字幕
 
 - **日期：** 2026-11-16
-- **状态：** 已接受
+- **状态：** 被取代（2026-11-20，ADR-0004；「CUDA 字幕上线」增量不受取代影响，继续有效）
 - **关联：** 本地 `.scratch/videocraft-cuda-deploy/` 工作项；评估源为 `ZZZ.Video` 上 `/root/videocraft-deploy-plan.md` 及其上一轮 `/root/gpu-video-server-plan.md`
 
 ## 背景

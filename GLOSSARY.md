@@ -1,6 +1,6 @@
 # VideoCraft 领域术语表
 
-单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；约定见 `docs/agents/domain.md`。
+单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）。约定见 `docs/agents/domain.md`。
 
 ## 环境与用户
 
@@ -25,6 +25,20 @@ _Avoid_: 服务端发版、契约变更（未区分代码 / 文档 / 副本三�
 **插件发布**:
 客户端仓库 `yecllsl/VideoCraft` main 分支上插件目录的源码变更；git-source 插件在用户侧执行 `opencode plugin update` 后才更新本地已安装副本，作者 push 本身不改变用户机器上的插件。
 _Avoid_: push 即可见、自动更新、同步发布、同批次原子发布
+
+## 任务执行与隔离
+
+**worker 池**:
+按 kind 分组的常驻 worker 容器组（encode 池领 `assemble` / `burn_subtitles`，asr 池领 `transcribe_candidate` / `strict_subtitles`）；既是任务的执行隔离边界，也是并发单元，池大小配置化。
+_Avoid_: worker 进程数（单实例 flock 时代的语义）、GPU 并行（池的直接目的是故障域与隔离，吞吐上限始终是显卡）
+
+**worker_id**:
+任务归属标识，领取时写入 jobs 行，= 节点 + 池；心跳、锁文件、孤儿恢复都以它为边界，跨池 / 跨容器 / 跨节点不误判。
+_Avoid_: PID（跨容器 / 节点不唯一）、worker 名（不含节点信息）
+
+**worker ingress**（远期，未建）:
+MCP 宿主为远端 worker 节点暴露的带认证内部 HTTP 队列入口（ADR-0004 留缝）；队列访问始终收敛在 JobStore 接口后。
+_Avoid_: 消息队列、Redis、独立调度器（ADR-0004 明确不引入）
 
 ## 文档与分发
 
