@@ -9,7 +9,14 @@
 
 核心边界：**Matt 侧产出"决策"，Superpowers 侧执行"步骤"。两者不混用、不跳步。**
 
-命令来源：两套 skills 现均扁平安装在用户级 `~/.codebuddy/skills/` 与 `~/.workbuddy/skills/`，命令名以各 `SKILL.md` frontmatter 的 `name` 为准；合集升级后须重新核对本文件。
+命令来源：两套 skills 的安装与更新统一由 `npx skills` 管理——除写入通用 agent 目录 `~/.agents/skills/` 外，还会同步安装到其所支持的各专属 agent 目录（如 `~/.codebuddy/skills/`、`~/.workbuddy/skills/`，各目录内容一致）。命令名以各 `SKILL.md` frontmatter 的 `name` 为准；用 `npx skills` 升级合集后须重新核对本文件。
+
+---
+
+## 步骤零：仓库初始化（首次接入本流程时执行一次）
+
+1. 先调用 `setup-matt-pocock-skills`，选项固定为：issue tracker 选 **local markdown**（`.scratch/`）、triage 五标签用默认、领域文档用默认 single-context（`GLOSSARY.md` + `docs/adr/`）。本仓库已完成初始化（`AGENTS.md` 的 `## Agent skills` 块 + `docs/agents/issue-tracker.md`、`triage-labels.md`、`domain.md`），无需重跑。
+2. **本项目不使用 `@fission-ai/openspec`。** 其 explore → propose → apply → archive 循环已被本流程覆盖：explore 对应阶段一 `/grill-with-docs`，propose 对应 `/to-spec` + `/to-tickets` + ADR，apply 对应阶段二/阶段三。不另设 openspec 式 spec 归档目录；「系统现状」的事实源是 `GLOSSARY.md` + `docs/adr/` + `docs/agents/editing-mcp-capability-matrix.md`。
 
 ---
 
@@ -74,6 +81,33 @@
 
 ---
 
+## 阶段四：发布与运维（合入后）
+
+G5 签核合入不等于上线。发布物、验收与记录遵循本节；环境边界、ssh / token 等操作纪律见 `AGENTS.md`。
+
+### 常规发布（门禁 G6）
+
+1. 发布物：镜像 tag = 合入 commit 的完整 40 位 SHA（ADR-0004 既定）；回滚即把部署重指上一个 SHA tag，不发明其他回滚机制。
+2. 验收：`selfcheck` 的 `version` 断言（tag 与目标 SHA 一致）+ 一次 live preflight。
+3. 记录：`.scratch/<主题>/progress.md` 一行 + 更新 `AGENTS.md` 环境现状段——AGENTS.md 只保留当前状态，历史细节沉 progress.md。
+
+### Hotfix 快速通道
+
+线上事故修复走票名 `hotfix:` 前缀的工作项，**跳过** G1 规划访谈与 G2 交接映射（hotfix 不引入新决策），**不跳过** TDD、G4 级 review 与 G6 发布验收——验证纪律在任何通道都不打折。修复涉及架构事实（隔离边界、错误码语义等）时，必须在同一票内回补 ADR / 能力矩阵。
+
+### 配置变更
+
+`videocraft.local.toml` 等服务端配置的修改按两档执行：
+
+- **一般配置**：`progress.md` 记一行（改前/改后值 + 验证输出），服务重启 + `selfcheck` 通过即完成。
+- **触及工具契约的配置**（影响能力矩阵中记载的行为，如 preview 限额与 `PREVIEW_TOO_LARGE` 语义）：同时更新 `docs/agents/editing-mcp-capability-matrix.md`——能力矩阵声明了唯一事实源地位，不更新即自破。
+
+### 生产环境专项（待四机方案落地）
+
+semver / changelog / 灰度发布等四机生产环境的发布策略，在 `docs/四机GPU部署手册-v2.md` 落地时以 ADR + 本节扩充形式补入，当前不预写。
+
+---
+
 ## 评审门禁
 
 三条原则：
@@ -91,6 +125,7 @@
 | G3 | Task 1 之前 | `subagent-driven-development` 的 `references/preflight.md` | SDD `progress.md` 里的 scan 表格（每对共享文件的任务一行）与冲突 rulings | 自动执行并写 ledger；冲突以 spec 为准裁定后才派 Task 1 |
 | G4 | 每任务之后 | `subagent-driven-development` 的 task review（spec 符合性 + 代码质量两轴）；反馈处理 `receiving-code-review`；打回 `references/fix-loop.md`（每任务 ≤5 轮） | `task-<N>-brief.md`、`review-<base7>..<head7>.diff`、implementer report、ledger 的 `minor (deferred)` / `parked` 行 | agent 评审，人只裁决 critical |
 | G5 | 整支出口 / 合入 | `subagent-driven-development` 的 `references/final-review.md` → `verification-before-completion` → `finishing-a-development-branch` | final review package、ledger rulings、验证命令输出；**删除 workspace 前**把结论与证据摘要回写 `.scratch/<主题>/progress.md` | 人签核合入 |
+| G6 | 发布出口（阶段四） | 无专属 skill；`selfcheck` 版本断言 + live preflight 收集证据 | `.scratch/<主题>/progress.md` 发布行、`AGENTS.md` 环境现状更新 | 人签核上线 |
 
 G1 检查清单：验收标准均为「命令 + 期望输出」、spec 标了 test seam、术语已入 `GLOSSARY.md`、ADR 已落 `docs/adr/`、每条验收标准至少被一个 ticket 覆盖且无 ticket 超出 spec、blocking edges 完整、版本一致性断言写明比较粒度（minor / patch）。
 
@@ -134,7 +169,7 @@ G1 检查清单：验收标准均为「命令 + 期望输出」、spec 标了 te
    `writing-plans`）一律绕过。
 3. 执行期内：Superpowers 流程优先，禁止中途切回 Matt 的 `/implement` / `/implement-spec`。
 4. `GLOSSARY.md` 与 ADR 永远是领域语言和架构决策的唯一事实源。
-5. 各阶段出口以 G1–G5 的签核结论为准；任何 skill 的默认放行（含 `ready-for-agent` 自动置位）不得越过门禁。
+5. 各阶段出口以 G1–G6 的签核结论为准；任何 skill 的默认放行（含 `ready-for-agent` 自动置位）不得越过门禁。hotfix 通道仅豁免 G1/G2，G6 不可豁免。
 
 ---
 
