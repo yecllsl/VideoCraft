@@ -312,7 +312,7 @@ Expected: 最近 5 条中可见本计划 Task 1 / Task 2 / Task 3 的提交（Ta
 
 Plan complete and saved to `docs/superpowers/plans/2026-11-19-lan-onboarding.md`. Please review the plan. Which execution approach would you prefer?
 
-- **Subagent-driven** — 每个任务由新 subagent 实现，再由新 reviewer 在下一任务开始前检查；最后整支 review。最彻底，按本项目 `docs/agents/development-workflow.md` 的 G3/G4/G5 门禁执行。
+- **Subagent-driven** — 每个任务由新 subagent 实现，再由新 reviewer 在下一任务开始前检查；最后整支 review。最彻底，按通用流程规则（`~/.agents/rules/development-workflow.md`，项目参数见根 `AGENTS.md`）的 G3/G4/G5 门禁执行。
 - **Native** — 我在本 session 顺序实现全部任务，最后再做一次整体 review；更快但只有末端独立评审。
 
 本计划推荐 **Subagent-driven**：项目流程已规定 G3/G4/G5，且 AC5 涉及 HKCU 备份/恢复，任务间虽简单但失败信号必须逐个核验。请确认计划是否符合预期，并选择执行方式。

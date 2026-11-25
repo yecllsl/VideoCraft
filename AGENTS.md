@@ -22,7 +22,16 @@
 
 ## 开发流程
 
-双方法论（Matt 规划 / Superpowers 执行）的三阶段、交接映射表与阶段间禁止事项见 `docs/agents/development-workflow.md`。
+通用流程规则：`~/.agents/rules/development-workflow.md`（跨项目、不入库）。双方法论（Matt 规划 / Superpowers 执行）的阶段划分、字段映射核对表、G1–G6 门禁与阶段间禁止事项均以该文件为准；规划 / 新功能任务先读它再选路。用户显式指令 > 该文件；下列项目参数与它组合生效。
+
+本项目参数：
+
+- **初始化**：已用 `setup-matt-pocock-skills` 完成——issue tracker 为 local markdown（`.scratch/`）、triage 五标签用默认、领域文档 single-context（`GLOSSARY.md` + `docs/adr/`）；约定见下方 `## Agent skills` 各节与 `docs/agents/issue-tracker.md`、`docs/agents/triage-labels.md`、`docs/agents/domain.md`，无需重跑。
+- **不使用 `@fission-ai/openspec`**：explore → propose → apply 由通用流程阶段一~三覆盖；系统现状事实源为 `GLOSSARY.md` + `docs/adr/` + `docs/agents/editing-mcp-capability-matrix.md`。阶段一 spec / ticket 落 `.scratch/<主题>/`（本地语义见 `docs/agents/issue-tracker.md`）。
+- **发布与验收（G6）**：版本策略按 ADR-0004——镜像 tag = 合入 commit 完整 40 位 SHA，回滚即重指上一个 SHA tag；验收为 `selfcheck` 的 `version` 断言（tag 与目标 SHA 一致）+ 一次 live preflight。
+- **配置变更两档**：`videocraft.local.toml` 等服务端配置——一般配置记 `progress.md`（改前/改后值 + 验证输出），重启服务 + `selfcheck` 通过即完成；触及工具契约的配置（如 preview 限额与 `PREVIEW_TOO_LARGE` 语义）须同步更新唯一事实源 `docs/agents/editing-mcp-capability-matrix.md`。
+- **执行工作区**：SDD 产物落在执行所在的 working tree（通常为服务端开发 checkout），客户端 `.scratch/` 只留门禁结论与证据摘要。
+- **生产环境专项**：四机 semver / changelog / 灰度发布策略待 `docs/四机GPU部署手册-v2.md` 落地时以 ADR + 本段扩充补入，当前不预写。
 
 ## Agent skills
 
