@@ -20,6 +20,8 @@
 - 2026-11-12 核查：`burn_subtitles`（第 11 个远程工具）两端均已提交且工作区干净——开发 `11ece3d`（已与 `origin/main` 同步）、测试 `2288bca`（无 remote）；两端这 7 个改动文件内容逐字节一致，HEAD 不同是既有历史分叉，不强行对齐。测试环境常驻服务未重启。认证架构定案见 `docs/adr/0001-auth-architecture.md`。
 - 2026-11-21 容器化形态已就绪（ADR-0004）：单镜像 tag = 构建 checkout 的完整 40 位 HEAD SHA（selfcheck `version`）；compose 四容器——mcp（无 GPU、不挂模型）+ encode ×2 + asr ×1（常驻模型），`var/remote/` 由宿主 bind 承载任务库与产物，NAS 按池最小挂载、常驻 `.mount`。G5（2026-11-21）通过后测试环境已切到 compose 四容器（8000 由容器 MCP 监听），旧 systemd 双单元 disabled；dev `main` 与 `origin/main` 均为 `fb55a06…`。隔离实现的 worktree 与 feature 分支已在合并后删除，逐任务 G4/live 证据迁至 `.scratch/videocraft-isolation/sdd/`；容器化 selfcheck 的 `pools` / `deployment` 纯加法字段与 `asr.status` 口径见能力矩阵，决策见 `docs/adr/0004-containerized-worker-pool-isolation.md`。
 
+- 2026-11-27 客户端插件 Hotfix：`videocraft-edit` skill 明确烧录 `srt_uri` 必须落 `output` 根——容器化 encode 池不挂 `projects`，直接用 `projects` 的 SRT 会在 `starting` 阶段报 `NAS_UNAVAILABLE: root 'projects' not mounted or inaccessible`（测试环境两个 burn 任务实证）。改动同步到插件模板与发布门禁（新增 `burn-srt-guard.test.js`，并收敛模板与副本既有的容器化字段漂移），服务端契约 / 工具 / 错误码不变；插件用户须执行 `opencode plugin update` 才生效。详见 `.scratch/videocraft-burn-srt-hotfix/progress.md`。
+
 ## 开发流程
 
 通用流程规则：`~/.agents/rules/development-workflow.md`（跨项目、不入库）。双方法论（Matt 规划 / Superpowers 执行）的阶段划分、字段映射核对表、G1–G6 门禁与阶段间禁止事项均以该文件为准；规划 / 新功能任务先读它再选路。用户显式指令 > 该文件；下列项目参数与它组合生效。

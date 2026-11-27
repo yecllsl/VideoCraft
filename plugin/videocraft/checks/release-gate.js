@@ -19,6 +19,7 @@ assert.ok(
 // 退出码约定：0 只表示「本地检查通过」，不代表允许插件发布；发布另需 live tools/list 复核。
 const CHECKS = [
   ["q6.test.js", "q6: ok"],
+  ["burn-srt-guard.test.js", "burn-srt-guard: ok"],
   ["templates.test.js", "templates: ok"],
   ["contract-copy.test.js", "contract-copy: ok"],
   ["load.test.js", "load: ok"],

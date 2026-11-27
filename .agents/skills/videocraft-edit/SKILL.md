@@ -69,7 +69,9 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 
 - 校订表由 `videocraft-cut-decision` 产出，写进生成脚本常量；脚本只做词级确定性替换，**不删语音、不改语序、不动原时间轴**。
 - SRT 时间轴从**本次 storyboard** 的 shots `start` / `duration` / 累计起点现算：按「原片 cue 区间 ∩ shot 源区间」映射，被删区间的 cue 自动丢弃；**禁止复用历史偏移值**。
-- 外挂 SRT 经 SMB 落到 output 项目目录（客户端自带文件操作，不装工具）；硬字幕由远程 `burn_subtitles(video_uri, srt_uri, output_uri)` 完成：`video_uri` 用无字幕母版、`srt_uri` 用校订后 SRT、`output_uri` 用同项目唯一 `.mp4`。服务端固定 `nvenc_1080_final` + 音频 copy，**只经 MCP，不用 SSH / 服务端 CLI**。
+- **烧录用的 `srt_uri` 必须在 output 根**：测试环境是容器化部署，encode 池只挂 `raw`(ro) + `output`(rw)，**不挂 `projects`**。把 `nas://projects/...` 的 SRT 直接传给 `burn_subtitles`，任务会在 `starting` 阶段就报 `NAS_UNAVAILABLE: root 'projects' not mounted or inaccessible`，不会进入编码、也不会生成成片。这与 `storage_probe` / `list_directory` 正常并不矛盾：那两项跑在 MCP 容器（挂了三根），烧录跑在 encode 容器。
+- 若校订 SRT 源自 `transcribe_candidate` 的 `nas://projects/test/<项目>/asr/` 候选，**先把校订后的 SRT 经 SMB 复制到 `output` 项目目录**（客户端自带文件操作，不装工具），再提交复制后的 `nas://output/test/<项目>/<文件名>.srt`。ASR 候选仍按契约写 `projects`；这一步只改烧录输入，两者不混淆。
+- 硬字幕由远程 `burn_subtitles(video_uri, srt_uri, output_uri)` 完成：`video_uri` 用无字幕母版、`srt_uri` 用上述 output 根的校订 SRT、`output_uri` 用同项目唯一 `.mp4`。服务端固定 `nvenc_1080_final` + 音频 copy，**只经 MCP，不用 SSH / 服务端 CLI**。
 - 提交后轮询 `get_job_status(job_id)`；`state=succeeded` 且 `stage=publishing` 才算烧录完成。`OUTPUT_EXISTS` 换唯一名、`OUTPUT_CONFLICT` 说明同目标已有活跃任务，都不绕开不覆盖约束。
 - 中间态片子 + 外挂 SRT + 校订表一起交付，唯一命名、不覆盖；用户一次确认后才定稿，校订表须可逐条推翻。
 - 不调用 `strict_subtitles` 重新对齐（会改变断句并输出 `needs_review`）；若要启用需另行评估。
@@ -96,6 +98,7 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 | `INVALID_URI: empty/dot/dotdot path segment` | `list_directory` 的 URI 带了尾部 `/`，去掉即可 |
 | `INVALID_URI: directory must be within an allowed project` | 非 `raw` 根只给到 namespace 一级（如 `nas://output/test`）；补上项目名 |
 | `INVALID_URI: outputs must be .txt/.srt in one configured project` | 候选输出 URI 结构不合规：层级不足、`namespace` 段错、两个输出不同目录或后缀不对。按契约速查模板写 `nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`；**与项目目录是否存在无关，不要去建目录、改路径或改写到 `output`** |
+| `NAS_UNAVAILABLE` / `root 'projects' not mounted or inaccessible` | encode 池不挂 `projects`，烧录的 `srt_uri` 落在 `nas://projects/...`，**不是 NAS 整体故障**：先不要查挂载或令牌。把校订 SRT 经 SMB 复制到 output 项目目录（如 `\\192.168.100.58\videocraft-output\test\<项目>\<文件名>.srt`），改用 `nas://output/test/<项目>/<文件名>.srt` 重新提交，`output_uri` 另取唯一名，不重试同一目标 |
 | `worker_warning=WORKER_UNAVAILABLE` | 容器化模式目标 kind 所属池无存活 worker；`ok:true` **不代表健康受理**。查 `selfcheck.pools` 对应池 `alive`/`workers[].model_ready`，等待或由运维重启该池后重查任务；不要重复提交同一目标 |
 | `TOOL_TIMEOUT` | CPU 冷加载 >60s；服务端 `sync_tool_timeout_seconds` 应为 180；超时后 worker 仍可能随后发布结果，重试前先查目标 |
 | `PREVIEW_TOO_LARGE` / SSE 事件超限 | 高分辨率帧超过预览预算；减少 `n` 重试或经 SMB 看片；不据此推断画面，也不因此停止流程 |
@@ -110,3 +113,4 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 - 覆盖既有成果，或宣称做过实际没做的核听 / 画面审阅。
 - 在客户端安装任何操作系统自带工具以外的工具。
 - 通过 SSH 或「服务端受控 CLI」执行任何剪辑步骤；终端用户只有 MCP 通道，烧录必须走 `burn_subtitles`。
+- 把 `projects` 根下的 SRT 直接传给 `burn_subtitles`；或对 `NAS_UNAVAILABLE` 不作处置就重试同一输出名。
