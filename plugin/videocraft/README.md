@@ -57,4 +57,4 @@ opencode plugin update
 - `VIDEOCRAFT_SMB_HOST`：SMB 主机
 - `VIDEOCRAFT_MCP_TOKEN`：静态 Bearer 令牌
 
-加载后应提供 11 个 MCP 工具，并注册 `videocraft-edit`、`videocraft-cut-decision` 两个 skill 与 `videocraft-contract` 查阅别名。
+加载后应提供 12 个 MCP 工具（含 `create_review_link`），并注册 `videocraft-edit`、`videocraft-cut-decision` 两个 skill 与 `videocraft-contract` 查阅别名。
