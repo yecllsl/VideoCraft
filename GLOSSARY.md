@@ -69,7 +69,7 @@ _Avoid_: `config.transform`、`options.transform`（上一轮原型笔记的误�
 ## 访问形态
 
 **浏览器形态**:
-harness 运行在服务端、客户端仅需浏览器的访问形态；与既有「客户端 harness + plugin」形态并存，是增量渠道而非替代（ADR-0006）。一期 spike 载体为服务端 harness；多用户载体 2026-11-29 定案为每用户多实例 opencode（LibreChat / HarnessRouter CE 备选）。
+harness 运行在服务端、客户端仅需浏览器的访问形态；与既有「客户端 harness + plugin」形态并存，是增量渠道而非替代（ADR-0006）。一期 spike 载体为服务端 harness；多用户载体最终定案为每用户 rootless 容器（目标数十人；LibreChat / HarnessRouter CE 备选）。
 _Avoid_: Web 版、网页版（未区分 spike 载体与最终产品形态）、替代客户端形态
 
 **服务端 harness**（spike 实体）:
@@ -77,12 +77,12 @@ _Avoid_: Web 版、网页版（未区分 spike 载体与最终产品形态）、
 _Avoid_: OpenCode 服务（易与 `opencode service` 子命令混淆）、常驻服务（范围过大，MCP / Worker 也是）、4096 服务
 
 **harness 两步走**:
-先 OpenCode V2 服务端模式验证「浏览器形态有没有人要」，结论为 Go 且确认需要多用户时才引入 LibreChat（ADR-0006 决策 5）。Phase 2 未触发前不预做任何多用户改造。2026-11-29 路线对比 spike 定案：主选每用户多实例 opencode（纯多进程），LibreChat 降为备选、HarnessRouter CE 第二备选、微VM 不启用。
-_Avoid_: 渐进式迁移、最终形态、直接上 LibreChat
+先 OpenCode V2 服务端模式验证「浏览器形态有没有人要」，结论为 Go 且确认需要多用户时才引入多用户载体（ADR-0006 决策 5）。Phase 2 未触发前不预做任何多用户改造。2026-11-29 路线对比 spike 后最终定案：多用户载体为每用户 rootless 容器（数十人），LibreChat 降为备选、HarnessRouter CE 第二备选、微VM 不启用（互联网暴露前须重评）。
+_Avoid_: 渐进式迁移、最终形态、直接上 LibreChat、纯多进程档（已被取代）
 
 **用户空间**:
-单个局域网用户独占的 harness 会话、工作区与凭据集合，与其他用户互不可见、互不干扰（2026-11-29 路线对比 spike 的目标概念）；实现档位为 harness 多实例、会话级 OS 用户隔离（HarnessRouter CE）、账号体系（LibreChat）或微VM 包裹；2026-11-29 定案主选 harness 多实例档（纯配置隔离视图，OS 用户为可选防越权加固；包裹层按规模升 rootless 容器 / 微VM）。
-_Avoid_: 多用户（未区分账号体系与实例隔离两种实现）、独立空间（无归属语境）、沙箱（与安全边界混淆）
+单个用户独占的 harness 会话、工作区与凭据集合，与其他用户互不可见、互不干扰（2026-11-29 路线对比 spike 的目标概念）；实现档位为每用户 rootless 容器、会话级 OS 用户隔离（HarnessRouter CE）、账号体系（LibreChat）或微VM 包裹；2026-11-29 最终定案主选每用户 rootless 容器（一用户一实例，免宿主账号、内核级边界；目标数十人），多进程档只作内部小规模过渡，互联网暴露前须重评。
+_Avoid_: 多用户（未区分账号体系与实例隔离两种实现）、独立空间（无归属语境）、沙箱（与安全边界混淆）、纯多进程档（已被取代）
 
 **审片页**:
 浏览器形态下供人看片并校订字幕的页面，与 harness 对话并列的 review 介质；只看片与改字幕，不具备剪辑能力，也不替代客户端形态的本地看片。

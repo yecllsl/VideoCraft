@@ -28,7 +28,7 @@ OpenCode V2 的 `opencode plugin add 'github:acme/plugins#main::path:packages/op
 ## 后果
 
 - 作者 push 后用户机器上的插件不会立刻变化；安装与更新命令必须随包写在插件 README 中。
-- `index.js`（ESM）与 `render-config.js`（CJS）的边界不变；release-gate 五项与 live `tools/list` 11 工具为不得回归的基线。
+- `index.js`（ESM）与 `render-config.js`（CJS）的边界不变；release-gate 五项与 live `tools/list` 12 工具（2026-11-30 起含 `create_review_link`）为不得回归的基线。
 - 验收在临时 `OPENCODE_CONFIG_DIR` 下进行，不改动作者本机全局配置；令牌只从进程环境读取。
 - 命令改动只能经 `opencode plugin update` 到达用户；`plugin check` 仅提示，不替用户更新。
 
