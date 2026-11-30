@@ -14,7 +14,7 @@ Scope: the approved NAS editing workflow, as exposed by the single Streamable HT
 | Long-job status and cancellation | local process supervision | `get_job_status`, `cancel_job` | Remote required | existing job/worker tests; ASR must use the same lifecycle |
 | Final media inspection | local `probe_media`/ffmpeg | No general remote shell/ffprobe endpoint | Manual client/server action | Verified through approved server CLI or SMB; do not expose arbitrary command execution |
 | Black/silence/transition QC | local ffmpeg | No remote shell endpoint | Manual review / documented operational procedure | workflow records must state checks actually performed; not represented as automatic MCP capability |
-| Subtitle visual review and merged sidecar | local editor / filesystem | No general project-file read/write endpoint | Manual client action | SMB project share and locally calculated storyboard offsets; no guessed offsets |
+| Subtitle visual review and merged sidecar | local editor / filesystem | No general project-file read/write endpoint; browser review via signed link (HTTP face, not a tool) | Manual client action | 浏览器形态：经 `create_review_link` 签发的审片链接看片，并在审片页保存字幕修订（总是落所签项目 `output` 根、`-revN`），回对话用该修订烧录；客户端形态仍可经 SMB 项目共享与本地计算的 storyboard 偏移；不猜测偏移 |
 | Work records and approval state | client project records | No server tool | Client responsibility | `projects/<project>/mapping.md` and `.scratch/videocraft-workflow/`; approval remains human-controlled |
 | TTS generation | `tts_speak`, `tts_batch` | Not exposed | Intentionally excluded | Automatic narration is outside this workflow; raw speaker audio remains authoritative |
 | Generic re-encoding | `encode_video` | Not exposed | Intentionally excluded | Arbitrary source/output paths and encoding choices are outside restricted NAS service contract |
@@ -22,7 +22,7 @@ Scope: the approved NAS editing workflow, as exposed by the single Streamable HT
 | Script-to-storyboard skeleton | `script_to_storyboard_tool` | Not exposed | Intentionally excluded | Client can prepare/inspect the storyboard; remote assembly accepts validated structured storyboard |
 | Hard-subtitle burn | `burn_subtitles` (core) | `burn_subtitles(video_uri, srt_uri, output_uri)` async job | Remote required | Fixed `nvenc_1080_final` profile, constrained logical URIs, exclusive publish; no remote shell, no SSH; contract tests in development and a real burn in the test env |
 
-Remote tool inventory deployed to the test environment (11 tools): `videocraft_selfcheck`, `probe_media`, `extract_frames`, `list_directory`, `storage_probe`, `strict_subtitles`, `transcribe_candidate`, `submit_assemble`, `burn_subtitles`, `get_job_status`, `cancel_job`. Required differences are tracked by workflow stage above, not by local tool equivalence. The test HTTP service was verified live on 2026-11-07 with selfcheck, tools/list, preflight checks, ASR transcription, collision, and cancellation; the 2026-11-11 burn contract is verified separately below.
+Remote tool inventory deployed to the test environment (12 tools): `videocraft_selfcheck`, `probe_media`, `extract_frames`, `list_directory`, `storage_probe`, `strict_subtitles`, `transcribe_candidate`, `submit_assemble`, `burn_subtitles`, `create_review_link`, `get_job_status`, `cancel_job`. Required differences are tracked by workflow stage above, not by local tool equivalence. The test HTTP service was verified live on 2026-11-07 with selfcheck, tools/list, preflight checks, ASR transcription, collision, and cancellation; the 2026-11-11 burn contract is verified separately below.
 
 No "create project directory" tool exists or is needed: write targets create their parent directories at publish time (`mkdir(parents=True)`), and the project directory is determined by the project segment of the URI. Starting a new project only requires a unique project name and a contract-shaped output URI (verified 2026-11-10 against `/opt/videocraft/mcp/videocraft_mcp/tools.py` and `videocraft_core/tasks.py`).
 
@@ -45,12 +45,26 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 | `extract_frames` | `uri`、`n` | 帧预览 | `PREVIEW_TOO_LARGE`（测试环境 1 MiB/帧、6 MiB/总）；普通客户端 SSE 事件上限可能不足；仅辅助判读，拿不到帧不得据此推断画面或停止流程 |
 | `list_directory` | `uri`、`limit=25`、`cursor` | 目录项 + 分页 cursor | **URI 不能以 `/` 结尾**（`INVALID_URI: empty/dot/dotdot path segment`）；非 `raw` 根至少要有 `namespace/<项目>` 两级，只到 `nas://output/test` 会返回 `INVALID_URI: directory must be within an allowed project`；output 项目目录不存在时返回空 `entries`（**只表示目录为空或尚不存在，不代表不可写，也不是阻塞**）；每页最多 25 项、最多探测 10 个媒体；总目录 >1000 项拒绝 |
 | `storage_probe` | 无 | raw `write_denied`、projects/output 的 create/read/delete/cleanup | 预检必须全 passed |
-| `transcribe_candidate` | `video_uri`、`text_output_uri`、`srt_output_uri` | `job_id` / `state=queued` / `candidate=true`；成功后 `job.result` 含 `text_uri`、`srt_uri`、`model`、`language`、`segments`、`duration`、`seconds`、`words`（词 / start / end / probability）、`last_word_end` | 输入须 `nas://raw/`；两个输出模板 `nas://projects/test/<项目>/asr/<文件名>.txt` 与同目录同名 `.srt`：路径至少 `namespace/<项目>/<文件名>` 三段、首段须为 `test`、两输出父目录必须相同、不带尾部 `/`；**目标目录由服务端落盘时自动创建，无需预建项目或 `asr/` 目录**。`INVALID_URI: outputs must be .txt/.srt in one configured project` 只表示上述 URI 结构不合规（层级不足 / namespace 错 / 两输出不同目录 / 后缀错），与目录是否存在无关；`OUTPUT_EXISTS` 不覆盖；`TRANSCRIBE_FAILED`；结果仅候选，不授权字幕或合成。词级数据只在 `job.result`，任务记录被清理即丢失，不落第三个文件 |
+| `transcribe_candidate` | `video_uri`、`text_output_uri`、`srt_output_uri` | `job_id` / `state=queued` / `candidate=true`；成功后 `job.result` 含 `text_uri`、`srt_uri`、`model`、`language`、`segments`、`duration`、`seconds`、`words`（词 / start / end / probability）、`last_word_end` | 输入须 `nas://raw/`；两个输出模板 `nas://projects/test/<项目>/asr/<文件名>.txt` 与同目录同名 `.srt`：路径至少 `namespace/<项目>/<文件名>` 三段、首段须为 `test`、两输出父目录必须相同、不带尾部 `/`；**目标目录由服务端落盘时自动创建，无需预建项目或 `asr/` 目录**。`INVALID_URI: outputs must be .txt/.srt in one configured project` 只表示上述 URI 结构不合规（层级不足 / namespace 错 / 两输出不同目录 / 后缀错），与目录是否存在无关；`OUTPUT_EXISTS` 不覆盖；`TRANSCRIBE_FAILED`（无音轨素材同样以 `TRANSCRIBE_FAILED` 失败，`error_detail` 含 `no audio track`，错误码集合不变）；结果仅候选，不授权字幕或合成。词级数据只在 `job.result`，任务记录被清理即丢失，不落第三个文件 |
 | `strict_subtitles` | `video_uri`、`text`、`output_uri` | `cues`、`warnings`、`needs_review` | 目标须 `nas://projects/test/` 下 `.srt`；服务端已改为入队后同步等待（工具签名、`sync_tool_timeout_seconds` 超时、响应结构、`SUBTITLE_FAILED` / `JOB_CANCELLED` / `TOOL_TIMEOUT` 错误码全部不变），`status` 仍为 `needs_review`；本次智能剪辑范围外（后续） |
 | `submit_assemble` | `storyboard`（dict）、`output_uri`、`overwrite=false` | `job_id` / `state=queued` | 顶层 `title` / `size`（固定 `[1920,1080]`）/ `fps`（1–60，成片用 60）/ `shots`；shot 允许 `video`、`image`、`card`、`text`、`subtitle`、`audio`、`start`、`duration`、`audio_start`、`section`。`start` 是画面入点，`audio_start`（默认 0）是音频入点，**同源取段时两者填同值**，`duration` 为该镜头成片时长；`output_uri` 必须 `.mp4`；`OUTPUT_EXISTS` / `INVALID_STORYBOARD` / `TOO_MANY_SHOTS` / `STORYBOARD_TOO_LARGE` |
 | `burn_subtitles` | `video_uri`、`srt_uri`、`output_uri` | `job_id` / `state=queued`；成功后 `job.result` 含 `output_uri`、`profile`、`duration`、`size_bytes` | 母版须 `nas://output/test/<项目>/*.mp4`；SRT 须同一项目 `output` 或 `projects` 下 `.srt`（**容器化部署下 encode 池不挂 `projects`，SRT 必须落 `output`，否则 `NAS_UNAVAILABLE`**）；输出须 `nas://output/test/<项目>/<唯一>.mp4`。固定 `nvenc_1080_final` + 音频 copy，不暴露 profile / 样式 / 任意路径；三段 URI 首段均须为 `test` 且项目名一致；固定不覆盖。错误码 `INVALID_URI` / `ASSET_NOT_FOUND` / `OUTPUT_EXISTS` / `OUTPUT_CONFLICT` / `ASSEMBLE_FAILED`（沿用渲染失败码）；提交后轮询 `get_job_status`，`state=succeeded` 且 `stage=publishing` 才算完成 |
+| `create_review_link` | `video_uri`、`srt_uri` | `url`、`expires_at`（ISO-8601 UTC），并回显 `video_uri` / `srt_uri` | 两个 URI 必须同一项目（`<namespace>/<项目>`）；视频为该项目的 `output` 下 `.mp4` 或 `raw` 下视频；字幕为该项目的 `projects` 或 `output` 下 `.srt`；不合规 `INVALID_URI`；链接固定 **12 小时**有效；链接不含令牌 |
 | `get_job_status` | `job_id` | `job`（`state`、`stage`、`result`、`error_code`、`error_detail`…） | 终态 `succeeded` / `failed` / `cancelled`；合成须 `state=succeeded` 且 `stage=publishing` |
 | `cancel_job` | `job_id` | `ok` / `state` / `accepted` | queued 任务原子取消且不产生产物 |
+
+### 审片入口（HTTP 面，非 MCP 工具）
+
+`create_review_link` 只负责签发链接；`/review` 是公开静态页，所有校验都在查询签名上，不经过 MCP、也不依赖令牌。
+
+| 路由 | 行为 | 约束与状态码 |
+|---|---|---|
+| `/review` | 静态外壳页 | 公开，仅承载审片 UI |
+| `/review/media` | 只放行所签视频 | 带 Range：单段 **206**、不可满足 **416**；不带 Range：**200** |
+| `/review/text` | 返回所签项目内的字幕文本（`.srt` / `.txt`） | 上限 **1 MiB** |
+| `/review/srt` | 保存字幕修订 | UTF-8、上限 **1 MiB**、必须可解析为 SRT、独占创建 `-revN`；修订总是写到**所签项目 `output` 根**的 `<原名去 -revN>-revN.srt`（即使所签字幕本身在 `projects` 下），使 ASR 候选可直接修订并烧录 |
+
+签名缺失 / 错误 / 过期、越出所签项目或扩展名不符 → **403**；内容不合法或超过 1 MiB → **422**。审片链接固定 **12 小时**有效，且不含令牌。
 
 连接：`http://192.168.88.4:8000/mcp`，`oauth: false` + 静态 Bearer（令牌只在环境变量中，不进文件、命令行、日志）。命名空间 `test`。客户端经 SMB 顺畅访问 NAS 音视频，不安装任何操作系统自带工具以外的工具。
 
