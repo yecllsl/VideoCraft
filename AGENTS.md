@@ -22,6 +22,7 @@
 
 - 2026-11-27 客户端插件 Hotfix：`videocraft-edit` skill 明确烧录 `srt_uri` 必须落 `output` 根——容器化 encode 池不挂 `projects`，直接用 `projects` 的 SRT 会在 `starting` 阶段报 `NAS_UNAVAILABLE: root 'projects' not mounted or inaccessible`（测试环境两个 burn 任务实证）。改动同步到插件模板与发布门禁（新增 `burn-srt-guard.test.js`，并收敛模板与副本既有的容器化字段漂移），服务端契约 / 工具 / 错误码不变；插件用户须执行 `opencode plugin update` 才生效。详见 `.scratch/videocraft-burn-srt-hotfix/progress.md`。
 - 2026-11-29 浏览器形态多用户路线定案（ADR-0006 后果段）：「每用户独立空间」= 每用户多实例 opencode 服务端 harness（纯多进程：独立端口/口令/`XDG_DATA_HOME`/workspace；OS 用户为可选防越权加固，包裹层按规模升 rootless 容器/微VM），LibreChat 降为备选。试验状态资产：Phase 1 `videocraft-webharness.service`（:4096）与 HarnessRouter CE spike 容器 `harnessrouter-ce`（仅 127.0.0.1:3100，SSH 隧道 13100→3100，回滚=`docker rm -f` + 删卷）均保留供试用。spike 证据 `.scratch/web-harness-research/07–10`。
+- 2026-11-30 审片页发布（ADR-0007，G5/G6 通过）：服务端 dev main `9ffe54a71b4924a13f64a02e06a15f18e58915a1`，测试环境 compose 四容器与镜像 tag 同为该 SHA，`selfcheck.version` 三方一致；远程工具面 12 个（新增 `create_review_link`），MCP 服务同端口增审片入口（`/review`、`/review/media`、`/review/text`、`/review/srt`，限时签名链接、不依赖令牌）；审片页人工端到端通过（看片拖动、改 cue 文本、保存字幕修订、用修订烧录、抽帧核对改后文本）；服务端 harness 插件副本已同步（14 文件一致）并重启。无音轨素材转写改为 `TRANSCRIBE_FAILED` 且 detail 含 `no audio track`（错误码不变）。详见 `.scratch/videocraft-browser-review/progress.md` 与 `.scratch/videocraft-asr-no-audio/progress.md`。每用户独立空间路线（rootless 容器、数十人）仍待重新规划，ADR-0006 的旧措辞未改。
 
 ## 开发流程
 
