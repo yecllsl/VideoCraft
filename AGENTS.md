@@ -21,6 +21,7 @@
 - 2026-11-21 容器化形态已就绪（ADR-0004）：单镜像 tag = 构建 checkout 的完整 40 位 HEAD SHA（selfcheck `version`）；compose 四容器——mcp（无 GPU、不挂模型）+ encode ×2 + asr ×1（常驻模型），`var/remote/` 由宿主 bind 承载任务库与产物，NAS 按池最小挂载、常驻 `.mount`。G5（2026-11-21）通过后测试环境已切到 compose 四容器（8000 由容器 MCP 监听），旧 systemd 双单元 disabled；dev `main` 与 `origin/main` 均为 `fb55a06…`。隔离实现的 worktree 与 feature 分支已在合并后删除，逐任务 G4/live 证据迁至 `.scratch/videocraft-isolation/sdd/`；容器化 selfcheck 的 `pools` / `deployment` 纯加法字段与 `asr.status` 口径见能力矩阵，决策见 `docs/adr/0004-containerized-worker-pool-isolation.md`。
 
 - 2026-11-27 客户端插件 Hotfix：`videocraft-edit` skill 明确烧录 `srt_uri` 必须落 `output` 根——容器化 encode 池不挂 `projects`，直接用 `projects` 的 SRT 会在 `starting` 阶段报 `NAS_UNAVAILABLE: root 'projects' not mounted or inaccessible`（测试环境两个 burn 任务实证）。改动同步到插件模板与发布门禁（新增 `burn-srt-guard.test.js`，并收敛模板与副本既有的容器化字段漂移），服务端契约 / 工具 / 错误码不变；插件用户须执行 `opencode plugin update` 才生效。详见 `.scratch/videocraft-burn-srt-hotfix/progress.md`。
+- 2026-11-29 浏览器形态多用户路线定案（ADR-0006 后果段）：「每用户独立空间」= 每用户多实例 opencode 服务端 harness（纯多进程：独立端口/口令/`XDG_DATA_HOME`/workspace；OS 用户为可选防越权加固，包裹层按规模升 rootless 容器/微VM），LibreChat 降为备选。试验状态资产：Phase 1 `videocraft-webharness.service`（:4096）与 HarnessRouter CE spike 容器 `harnessrouter-ce`（仅 127.0.0.1:3100，SSH 隧道 13100→3100，回滚=`docker rm -f` + 删卷）均保留供试用。spike 证据 `.scratch/web-harness-research/07–10`。
 
 ## 开发流程
 

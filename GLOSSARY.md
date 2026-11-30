@@ -1,6 +1,6 @@
 # VideoCraft 领域术语表
 
-单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补。约定见 `docs/agents/domain.md`。
+单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补；「访问形态」节 2026-11-28 随 ADR-0006 增补（未经 grill-with-docs）；「用户空间」2026-11-29 随多用户路线对比 spike 增补（未经 grill-with-docs）；「审片页」等四条 2026-11-30 随浏览器看片改字幕规划经 `/grill-with-docs` 解析。约定见 `docs/agents/domain.md`。
 
 ## 环境与用户
 
@@ -63,8 +63,42 @@ _Avoid_: 单一事实源、reference 预检、自动注入的上下文
 _Avoid_: 安装向导、首次运行向导、远程脚本拉取执行（一期不做）
 
 **插件钩子映射**:
-OpenCode v2.2.7 运行时实证：插件定义为 `export default { id, setup }`，`setup(ctx)` 用 `ctx.mcp.transform`（`draft.set(name, config)`）、`ctx.skill.transform`（`draft.add(info)`）、`ctx.reference.transform`（`draft.add(别名, source)`）注册三类能力；宿主自动发现 `.opencode/plugin/` 下的文件与含 `index.js` 的目录。
+OpenCode v2.2.7 运行时实证：插件定义为 `export default { id, setup }`，`setup(ctx)` 用 `ctx.mcp.transform`（`draft.set(name, config)`）、`ctx.skill.transform`（`draft.add(info)`）、`ctx.reference.transform`（`draft.add(别名, source)`）注册三类能力；宿主自动发现 `.opencode/plugins/` 下的文件与含 `index.js` 的目录（官方文档口径，2026-11-28 复核；v2.2.7 实证笔记曾记 `.opencode/plugin/`，以官方文档为准）。
 _Avoid_: `config.transform`、`options.transform`（上一轮原型笔记的误记；`ctx.config` 不存在、`ctx.options.transform` 不存在）
+
+## 访问形态
+
+**浏览器形态**:
+harness 运行在服务端、客户端仅需浏览器的访问形态；与既有「客户端 harness + plugin」形态并存，是增量渠道而非替代（ADR-0006）。一期 spike 载体为服务端 harness；多用户载体 2026-11-29 定案为每用户多实例 opencode（LibreChat / HarnessRouter CE 备选）。
+_Avoid_: Web 版、网页版（未区分 spike 载体与最终产品形态）、替代客户端形态
+
+**服务端 harness**（spike 实体）:
+测试环境宿主上常驻的 `opencode serve` 实例（systemd 单元，`0.0.0.0:4096`，`OPENCODE_SERVER_PASSWORD` 共享密码），workspace 在 `/opt/videocraft-webharness`，经项目级 `.opencode/plugins/` 装载 videocraft 插件副本，复用同一套 MCP / skills / 流程指令。持密码者 ≈ 服务器 shell（ADR-0006 R1）。
+_Avoid_: OpenCode 服务（易与 `opencode service` 子命令混淆）、常驻服务（范围过大，MCP / Worker 也是）、4096 服务
+
+**harness 两步走**:
+先 OpenCode V2 服务端模式验证「浏览器形态有没有人要」，结论为 Go 且确认需要多用户时才引入 LibreChat（ADR-0006 决策 5）。Phase 2 未触发前不预做任何多用户改造。2026-11-29 路线对比 spike 定案：主选每用户多实例 opencode（纯多进程），LibreChat 降为备选、HarnessRouter CE 第二备选、微VM 不启用。
+_Avoid_: 渐进式迁移、最终形态、直接上 LibreChat
+
+**用户空间**:
+单个局域网用户独占的 harness 会话、工作区与凭据集合，与其他用户互不可见、互不干扰（2026-11-29 路线对比 spike 的目标概念）；实现档位为 harness 多实例、会话级 OS 用户隔离（HarnessRouter CE）、账号体系（LibreChat）或微VM 包裹；2026-11-29 定案主选 harness 多实例档（纯配置隔离视图，OS 用户为可选防越权加固；包裹层按规模升 rootless 容器 / 微VM）。
+_Avoid_: 多用户（未区分账号体系与实例隔离两种实现）、独立空间（无归属语境）、沙箱（与安全边界混淆）
+
+**审片页**:
+浏览器形态下供人看片并校订字幕的页面，与 harness 对话并列的 review 介质；只看片与改字幕，不具备剪辑能力，也不替代客户端形态的本地看片。
+_Avoid_: Web 剪辑器、时间轴编辑器（无剪辑能力）、网页版
+
+**审片链接**:
+由 agent 为单个项目签发、带过期时间的入口凭据；持链接者在有效期内可看该片、读写该项目的字幕。它不是 MCP 令牌，也不授予工具调用能力。
+_Avoid_: 分享链接（无凭据语义）、登录、会话
+
+**审片入口**:
+MCP 服务上、工具面之外专供审片页使用的受限访问面：凭审片链接放行，只能读所签的那一个视频、读写所签项目的字幕，不是通用文件服务。
+_Avoid_: 文件服务、静态站、下载接口、HTTP 入口（那是 MCP 工具面的入口）
+
+**字幕修订**:
+审片页每次保存产出的一个新字幕文件，不覆盖既有字幕；烧录以某一个修订为输入，修订须经用户确认才算定稿。
+_Avoid_: 覆盖保存、自动定稿、字幕版本（与部署版本混淆）
 
 ## 安全与模板
 
