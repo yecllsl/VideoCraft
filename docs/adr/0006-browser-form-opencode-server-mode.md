@@ -1,8 +1,8 @@
 # ADR-0006：浏览器形态以 OpenCode V2 服务端模式先行，LibreChat 留待多用户需求证实
 
 - **日期：** 2026-11-28
-- **状态：** 已接受（用户 2026-11-28 指令「依据开发工作流规范，开发本功能」批准 Phase 1 spike 执行；R4 / R1 两个人决策点见「后果」）
-- **关联：** ADR-0001（认证一期静态 Bearer 语义不变）；ADR-0005（MCP 唯一 HTTP 入口不变）；ADR-0004（测试环境 compose 四容器拓扑不变，本 ADR 不新增容器）；`.scratch/web-harness-research/findings.md`（候选调研，2026-11-28，一手来源逐条标注）与 `product-plan.md`（spec）。spec 的 G1 签核通过前，涉及本 ADR 决策的改动须先回本 ADR，不得只改 spec。
+- **状态：** 已接受（用户 2026-11-28 指令「依据开发工作流规范，开发本功能」批准 Phase 1 spike 执行；R4 / R1 两个人决策点见「后果」）；**多用户 rootless 容器最终定案已被 ADR-0008 取代**
+- **关联：** ADR-0001（认证一期静态 Bearer 语义不变）；ADR-0005（MCP 唯一 HTTP 入口不变）；ADR-0004（测试环境 compose 四容器拓扑不变，本 ADR 不新增容器）；`.scratch/web-harness-research/findings.md`（候选调研，2026-11-28，一手来源逐条标注）与 `product-plan.md`（spec）。spec 的 G1 签核通过前，涉及本 ADR 决策的改动须先回本 ADR，不得只改 spec。ADR-0008（多用户网页访问架构）。
 
 ## 背景
 

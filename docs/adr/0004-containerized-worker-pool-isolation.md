@@ -2,6 +2,7 @@
 
 - **日期：** 2026-11-20
 - **状态：** 已接受（用户 2026-11-20 选定方案 A）
+- **2026-12-01 补充：** ADR-0008 新增的 Web 控制面、模型网关、容器监督器和每用户 OpenCode 容器属于 harness/控制面，不改变本 ADR 的 encode/asr GPU worker 池拓扑与调度边界。
 - **取代：** ADR-0002 的「维持原生 systemd 部署形态」结论；其「测试环境启用 CUDA 字幕」增量已落地，继续有效
 - **关联：** ADR-0001（认证一期语义不变）；`.scratch/videocraft-isolation/`（spec + tickets，本地 tracker 语义）。spec 的 G1 签核通过前，涉及本 ADR 决策的改动须先回本 ADR，不得只改 spec。
 

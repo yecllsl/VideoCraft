@@ -1,8 +1,8 @@
 # ADR-0007：审片页挂在 MCP 服务同端口，凭限时审片链接访问
 
 - **日期：** 2026-11-30
-- **状态：** 已接受（用户 2026-11-30 G1 签核；`/grill-with-docs` 决策于同日冻结：Q3 鉴权承载、Q4 端点承载、Q5 烧录触发）
-- **关联：** ADR-0001（静态 Bearer 一期语义不变，本 ADR 在其之外新增一种派生凭据）；ADR-0005（MCP 仍是唯一的 MCP 入口与唯一传输，本 ADR 在同一服务上增加非 MCP 的受约束 HTTP 面）；ADR-0004（compose 四容器拓扑不变，不新增容器）；ADR-0006（浏览器形态与每用户独立空间路线）。spec：`.scratch/videocraft-browser-review/01-browser-review-spec.md`。spec 的 G1 签核通过前，涉及本 ADR 决策的改动须先回本 ADR，不得只改 spec。
+- **状态：** 已接受（用户 2026-11-30 G1 签核；`/grill-with-docs` 决策于同日冻结：Q3 鉴权承载、Q4 端点承载、Q5 烧录触发）；**签名密钥来源、多用户项目语义和浏览器入口由 ADR-0008 更新**
+- **关联：** ADR-0001（静态 Bearer 一期语义不变，本 ADR 在其之外新增一种派生凭据）；ADR-0005（MCP 仍是唯一的 MCP 入口与唯一传输，本 ADR 在同一服务上增加非 MCP 的受约束 HTTP 面）；ADR-0004（compose 四容器拓扑不变，不新增容器）；ADR-0006（浏览器形态与每用户独立空间路线）；ADR-0008（统一 Web 入口代理审片页，签名密钥改为服务端秘密）。spec：`.scratch/videocraft-browser-review/01-browser-review-spec.md`。spec 的 G1 签核通过前，涉及本 ADR 决策的改动须先回本 ADR，不得只改 spec。
 
 ## 背景
 

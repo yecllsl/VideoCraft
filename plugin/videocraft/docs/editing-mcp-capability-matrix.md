@@ -1,6 +1,6 @@
 # VideoCraft Editing MCP Capability Matrix
 
-Scope: the approved NAS editing workflow, as exposed by the single Streamable HTTP MCP surface. Updated 2026-11-30 to the remote HTTP tool contract and the `videocraft-edit` workflow requirements. Remote transcription is implemented, verified in development with a real model, and deployed and verified live in the test environment. Hard-subtitle burning is a constrained remote tool as of 2026-11-11; no workflow step requires SSH or a server-side CLI. The 2026-11-21 containerization increment (decision B, ADR-0004) adds pure-additive `pools` / `deployment` / `all_ok` to selfcheck and derives container-mode `core_ok` / `asr.status` from the asr pool's `model_ready`; existing field types/enums, tool signatures, timeouts and error codes are unchanged, and host-mode (compatibility) semantics are unchanged. The 2026-11-30 increment adds the 12th tool `create_review_link` and the signed-link review HTTP face (ADR-0007); no-audio ASR now fails with `TRANSCRIBE_FAILED` and `error_detail` containing `no audio track` (error codes unchanged).
+Scope: the approved NAS editing workflow, as exposed by the single Streamable HTTP MCP surface. Updated 2026-11-30 to the remote HTTP tool contract and the `videocraft-edit` workflow requirements. Remote transcription is implemented, verified in development with a real model, and deployed and verified live in the test environment. Hard-subtitle burning is a constrained remote tool as of 2026-11-11; no workflow step requires SSH or a server-side CLI. The 2026-11-21 containerization increment (decision B, ADR-0004) adds pure-additive `pools` / `deployment` / `all_ok` to selfcheck and derives container-mode `core_ok` / `asr.status` from the asr pool's `model_ready`; existing field types/enums, tool signatures, timeouts and error codes are unchanged, and host-mode (compatibility) semantics are unchanged. The 2026-11-30 increment adds the 12th tool `create_review_link` and the signed-link review HTTP face (ADR-0007); no-audio ASR now fails with `TRANSCRIBE_FAILED` and `error_detail` containing `no audio track` (error codes unchanged). The 2026-12-01 multiuser increment (ADR-0008) changes only authentication, ownership and scheduling: the 12 tool signatures, the `oauth: false` static-Bearer shape, URI forms and the error-code set are unchanged; per-user ownership and fair-queue semantics are documented under 「多用户访问」 at the end of this file.
 
 | Workflow stage | Core capability (local) | Remote HTTP capability | Classification | Evidence / remaining validation |
 |---|---|---|---|---|
@@ -67,5 +67,36 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 签名缺失 / 错误 / 过期、越出所签项目或扩展名不符 → **403**；内容不合法或超过 1 MiB → **422**。审片链接固定 **12 小时**有效，且不含令牌。链接中的站点基址取服务端 `[review].site_url`，缺失时按 `[mcp_http]` 的 host/port 推导；经反向代理或 SSH 隧道访问时把对外地址写进该项配置。
 
 连接：`http://192.168.88.4:8000/mcp`，`oauth: false` + 静态 Bearer（令牌只在环境变量中，不进文件、命令行、日志）。命名空间 `test`。客户端经 SMB 顺畅访问 NAS 音视频，不安装任何操作系统自带工具以外的工具。
+
+## 多用户访问（ADR-0008，2026-12-01）
+
+浏览器是唯一入口：用户登录 Web 控制面后使用自己的 OpenCode 容器，MCP 面只服务容器内 Agent。工具契约本身不变，下面四节只描述新增的认证、归属、调度与审片代理语义；`multiuser.toml` 缺失时仍是单令牌兼容模式，原有字段与判定不变。
+
+### 多用户认证
+
+| 面 | 凭据 | 语义 |
+|---|---|---|
+| MCP | 每用户静态 Bearer（管理员签发，库内只存 SHA-256，明文只回显一次） | `oauth: false` 不变；令牌无效 / 已撤销 / 用户被禁用 → **401**；管理员 Token 为 `VIDEOCRAFT_MCP_TOKEN`（兼容模式下即唯一令牌） |
+| Web 控制面 | 本地账号密码 → `vc_session` HttpOnly Cookie（SameSite=Lax） | 登录换发 session id（旧 Cookie 立即失效）；用户被禁用后下一次请求即失效 |
+| 审片链接 | 查询签名 `exp` + `sig` | `VC_REVIEW_KEY` 是**独立**签名密钥，不再从任何令牌派生；更换密钥即旧链接全部失效；链接不含令牌 |
+
+### 项目与任务归属
+
+- 命名空间仍是唯一共享的 `test`；`raw` 全员只读，不参与认领。
+- `projects/test/<项目>` 与 `output/test/<项目>` 按项目归属私有，项目名全局唯一；任何写 URI 的首次提交**原子认领**（并发首写恰好一人成功），此后仅归属者与管理员可读写。
+- 跨用户项目一律 **`NOT_FOUND`**（与「项目不存在」不可区分，防枚举）；跨用户任务 **`JOB_NOT_FOUND`**；历史项目 / 任务（无归属记录）归管理员。
+- `storage_probe` 仅管理员可用，普通用户返回 **`PERMISSION_DENIED`**；其余 11 个工具的入参、返回与错误码不变，写入类仍受项目归属约束。
+
+### 公平队列
+
+每用户默认最多 **1 个活跃 GPU 任务**（`queued` / `running` / `cancelling` 合计），超出 → **`LIMIT_EXCEEDED`**；排队上限默认 4。调度按用户轮转（以该用户最近一个任务的开始时间排序），字幕流水线保持优先。`fair_queue`、`strict_subtitles_priority`、`max_active_jobs_per_user`、`max_queued_jobs_per_user` 均在 `multiuser.toml` 的 `[queue]` 配置；管理员不限配额。任务状态 / 阶段语义与 `get_job_status` 契约不变（合成、烧录须 `state=succeeded` 且 `stage=publishing`）。
+
+### 审片代理
+
+`create_review_link` 签发的链接以 `[review].site_url` 为前缀；多用户部署下该项指向 Web 控制面 origin，浏览器只访问控制面：`/review`、`/review/media`、`/review/text`、`/review/srt` 全部由控制面**同源**转发（无 Cookie 认证，凭签名）。`/review/media` 的 403 / 206 / 416、`/review/text` 与 `/review/srt` 的 403 / 422 语义不变；链接仍 12 小时有效。12 个工具的签名、URI 形状与错误码集合不变。
+
+### 特权与门禁
+
+`submit_assemble`、`burn_subtitles` 在 OpenCode UI 中为 `ask`：每次调用先在浏览器里由用户确认（控制面写 `audit(action="approval")`），拒绝则不产生任务。这是 **UI 门禁 + 审计，不是 MCP 安全边界**——MCP 侧真正的越权防线是每用户令牌加项目 / 任务归属。用户管理（建用户、禁用、签发与吊销令牌、改配额、取消与重排任务）只经服务端管理员 CLI，MCP 面不暴露任何管理接口。
 
 

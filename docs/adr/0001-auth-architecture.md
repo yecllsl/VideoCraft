@@ -2,7 +2,8 @@
 
 - **日期：** 2026-11-12
 - **状态：** 已接受
-- **关联：** `docs/agents/plugin-distribution.md`；01 认证架构决策工作项（本地 `.scratch/`，不进 Git）
+- **2026-12-01 补充：** ADR-0008 的局域网 Web 控制面使用本地账号、Cookie 会话和每用户静态 Bearer Token；该内部通道不面向第三方标准客户端，不触发本 ADR 的 OAuth 前置。插件分发、外部标准客户端和公网场景的复核条件不变。
+- **关联：** `docs/agents/plugin-distribution.md`；01 认证架构决策工作项（本地 `.scratch/`，不进 Git）；ADR-0008（多用户 Web 控制面认证范围）
 
 ## 背景
 

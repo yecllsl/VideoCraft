@@ -23,6 +23,7 @@
 # 工具本地状态：截图、会话记忆、IDE 配置
 /.screenshots/
 /.workbuddy/
+/.codebuddy/
 /.trae/
 /.superpowers/
 

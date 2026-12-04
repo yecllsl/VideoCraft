@@ -1,6 +1,6 @@
 # VideoCraft 领域术语表
 
-单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补；「访问形态」节 2026-11-28 随 ADR-0006 增补（未经 grill-with-docs）；「用户空间」2026-11-29 随多用户路线对比 spike 增补（未经 grill-with-docs）；「审片页」等四条 2026-11-30 随浏览器看片改字幕规划经 `/grill-with-docs` 解析。约定见 `docs/agents/domain.md`。
+单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补；「访问形态」节 2026-11-28 随 ADR-0006 增补（未经 grill-with-docs）；「用户空间」2026-11-29 随多用户路线对比 spike 增补（未经 grill-with-docs）；「审片页」等四条 2026-11-30 随浏览器看片改字幕规划经 `/grill-with-docs` 解析；「多用户网页访问」节 2026-12-01 随 ADR-0008 增补（未经 grill-with-docs）。约定见 `docs/agents/domain.md`。
 
 ## 环境与用户
 
@@ -99,6 +99,36 @@ _Avoid_: 文件服务、静态站、下载接口、HTTP 入口（那是 MCP 工�
 **字幕修订**:
 审片页每次保存产出的一个新字幕文件，不覆盖既有字幕；烧录以某一个修订为输入，修订须经用户确认才算定稿。
 _Avoid_: 覆盖保存、自动定稿、字幕版本（与部署版本混淆）
+
+## 多用户网页访问
+
+**Web 控制面**:
+服务端提供给浏览器用户的对内入口，负责本地账号登录、模型配置、按用户代理 OpenCode Web UI、同 origin 代理审片页和审计；不挂 NAS，不持有 Docker socket，不是 MCP 工具面（ADR-0008）。
+_Avoid_: 网页版、管理后台、MCP 入口
+
+**容器监督器**:
+唯一持有 Docker socket 的宿主助手，按管理员批准的模板为 user_id 创建、启停和回收 OpenCode 容器；只接受受控生命周期请求，不接受任意容器规格（ADR-0008）。
+_Avoid_: 容器编排平台、Docker API、调度器
+
+**模型网关**:
+OpenCode 与用户上游模型之间的内部服务，负责加密密钥、公网 HTTPS/SSRF 校验和 OpenAI 兼容协议转发；一期只做 Chat Completions 或 Responses 的同协议透传（ADR-0008）。
+_Avoid_: 模型代理、LLM 网关、协议翻译层
+
+**项目归属**:
+`(namespace, project)` 到单个 owner_user_id 的授权关系；所有用户共享 `test` namespace，`projects` / `output` 按项目私有，项目名全局唯一（ADR-0008）。
+_Avoid_: 每用户 namespace、项目 ACL、租户
+
+**用户 MCP 令牌**:
+由服务端为单个用户签发、只注入该用户 OpenCode 容器的静态 Bearer 凭据；数据库只存哈希，不是浏览器 Cookie，也不是 OAuth access token（ADR-0008）。
+_Avoid_: 共享令牌、会话令牌、API key
+
+**能力策略**:
+管理员维护、由控制面编译为 OpenCode 系统级硬策略和 MCP 工具权限的配置；用户不能覆盖，普通 profile 不能突破无 shell、无插件、无宿主挂载的安全地板（ADR-0008）。
+_Avoid_: 权限提示词、用户配置、软限制
+
+**公平队列**:
+在现有 JobStore 上按 owner 轮转的 GPU 任务调度规则；默认每用户最多 1 个活跃任务，上限、队列长度和优先级可配置（ADR-0008）。
+_Avoid_: GPU 并行、worker 池、优先级队列
 
 ## 安全与模板
 
