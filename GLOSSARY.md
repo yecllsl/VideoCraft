@@ -69,7 +69,7 @@ _Avoid_: `config.transform`、`options.transform`（上一轮原型笔记的误�
 ## 访问形态
 
 **浏览器形态**:
-harness 运行在服务端、客户端仅需浏览器的访问形态；与既有「客户端 harness + plugin」形态并存，是增量渠道而非替代（ADR-0006）。一期 spike 载体为服务端 harness；多用户载体最终定案为每用户 rootless 容器（目标数十人；LibreChat / HarnessRouter CE 备选）。
+harness 运行在服务端、客户端仅需浏览器的访问形态；与既有「客户端 harness + plugin」形态并存，是增量渠道而非替代（ADR-0006）。一期 spike 载体为服务端 harness；多用户载体现为**每用户一个 OpenCode 容器 + 统一 Web 控制面**（ADR-0008，2026-12-02 已发布），进程非 root、只读根、无 shell/插件/NAS/GPU/socket；ADR-0006 早先的 rootless 定案已被取代，rootless / 微VM 只作后续加固选项。
 _Avoid_: Web 版、网页版（未区分 spike 载体与最终产品形态）、替代客户端形态
 
 **服务端 harness**（spike 实体）:
@@ -77,11 +77,11 @@ _Avoid_: Web 版、网页版（未区分 spike 载体与最终产品形态）、
 _Avoid_: OpenCode 服务（易与 `opencode service` 子命令混淆）、常驻服务（范围过大，MCP / Worker 也是）、4096 服务
 
 **harness 两步走**:
-先 OpenCode V2 服务端模式验证「浏览器形态有没有人要」，结论为 Go 且确认需要多用户时才引入多用户载体（ADR-0006 决策 5）。Phase 2 未触发前不预做任何多用户改造。2026-11-29 路线对比 spike 后最终定案：多用户载体为每用户 rootless 容器（数十人），LibreChat 降为备选、HarnessRouter CE 第二备选、微VM 不启用（互联网暴露前须重评）。
+先 OpenCode V2 服务端模式验证「浏览器形态有没有人要」，结论为 Go 且确认需要多用户时才引入多用户载体（ADR-0006 决策 5）。Phase 1 于 2026-11-29 判 Go 后，2026-12-01 的 ADR-0008 直接给出多用户载体并已于 12-02 发布：每用户 OpenCode 容器 + Web 控制面 + 模型网关 + 容器监督器；LibreChat / HarnessRouter CE 降为备选，微VM 不启用。该两步走已走完，不再以「Phase 2 未触发」为由限制多用户改造（互联网暴露前仍须重评 ADR-0001/0004/0006/0007/0008）。
 _Avoid_: 渐进式迁移、最终形态、直接上 LibreChat、纯多进程档（已被取代）
 
 **用户空间**:
-单个用户独占的 harness 会话、工作区与凭据集合，与其他用户互不可见、互不干扰（2026-11-29 路线对比 spike 的目标概念）；实现档位为每用户 rootless 容器、会话级 OS 用户隔离（HarnessRouter CE）、账号体系（LibreChat）或微VM 包裹；2026-11-29 最终定案主选每用户 rootless 容器（一用户一实例，免宿主账号、内核级边界；目标数十人），多进程档只作内部小规模过渡，互联网暴露前须重评。
+单个用户独占的 harness 会话、工作区与凭据集合，与其他用户互不可见、互不干扰；现实现为每用户一个 OpenCode 容器（独立数据目录 `/data`、独立 MCP 令牌与模型配置，ADR-0008），边界由容器隔离 + 项目/任务归属共同构成。候选档位仍是每用户 rootless 容器、会话级 OS 用户隔离（HarnessRouter CE）、账号体系（LibreChat）或微VM 包裹，作为后续加固选项；互联网暴露前须重评。
 _Avoid_: 多用户（未区分账号体系与实例隔离两种实现）、独立空间（无归属语境）、沙箱（与安全边界混淆）、纯多进程档（已被取代）
 
 **审片页**:
