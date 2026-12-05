@@ -45,7 +45,7 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 - `tools/list` 含契约文档列出的 12 个工具（含 `burn_subtitles`、`create_review_link`）；`capabilities.subtitle_namespace` 必须为 `test`；`capabilities.asr.status` 必须为 `configured`。若为 `unavailable`，说明 asr 池没有 worker 报 `model_ready=true`：等该池就绪（必要时由运维重启 asr 容器）后重跑 selfcheck，不按令牌/NAS 故障排查，也不改客户端配置；若 `pools` 字段缺失（宿主兼容模式），`asr.status` 按原逻辑仍存在，按能力矩阵「Deployment口径」处理，不当成契约变更。
 - 显式调用 `storage_probe`：raw `write_denied=passed`，projects/output 的 create/read/delete/cleanup 均 `passed`。
 - 用 `list_directory` 读取素材清单与输出基线，遍历分页 cursor 至结束；**URI 不带尾部 `/`**；输出基线用项目级 URI（如 `nas://output/test/<项目>`），只给到 `nas://output/test` 会被拒；目录尚不存在时返回空 `entries`，可当基线，且**不代表不可写、不是阻塞**。
-- **开项目验收点**：确定本次唯一项目名（不复用历史），按契约速查的模板提交一段真实 `transcribe_candidate`（`nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`），确认 `queued → succeeded`；这段可直接作为第一段话术的候选产物，不重复提交。项目目录由服务端自动创建，**不预建目录、不新增 MCP 接口、不改写到 `output`**。失败时原样记录 `error_code` / `error_detail` 再按故障表处置，不得自行归因或整体停机。
+- **开项目验收点**：确定本次唯一项目名（不复用历史；试点期项目名带个人前缀，避免全局撞名），按契约速查的模板提交一段真实 `transcribe_candidate`（`nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`），确认 `queued → succeeded`；这段可直接作为第一段话术的候选产物，不重复提交。项目目录由服务端自动创建，**不预建目录、不新增 MCP 接口、不改写到 `output`**。失败时原样记录 `error_code` / `error_detail` 再按故障表处置，不得自行归因或整体停机。
 - 任何工具失败都先原样记录 `error_code` / `error_detail`，再决定下一步；不要把推断当成错误信息。
 - 不要在日志或命令行打印令牌。
 

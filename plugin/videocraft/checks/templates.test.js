@@ -17,7 +17,7 @@ const ORIGINAL = {
 // 它同时在 CRLF checkout 上会失败（下面的 LF 断言给出可行动报错）。升级路径：只哈希
 // 「审批闸门 / 红线 / 闸门」段落，并在仓库加 `.gitattributes` 固定 `*.md text eol=lf`。
 const BASELINE = {
-  ".agents/skills/videocraft-edit/SKILL.md": "0c1b83969ff93562ef4811ae160af6f973075c984f99a2ace25d53622e1f38e7",
+  ".agents/skills/videocraft-edit/SKILL.md": "f604db3bfe6e393f6831d68594cd051242c4a670a43e5c9080dafb7b0ba7ce7a",
   ".agents/skills/videocraft-cut-decision/SKILL.md": "9366ace7df4dce0dbcdc9256dbe5eefc9f1d022d118bdc3e505a910b9628207d",
 };
 const REQUIRED_TOKENS = {
