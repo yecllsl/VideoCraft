@@ -11,7 +11,7 @@
 
 ### 环境现状（2026-12-06 核查）
 
-- **当前运行基线**：测试 checkout / 七容器镜像 tag / `/etc/videocraft/compose.env` 的 `VC_IMAGE_TAG` 同为 `f3a6fbd6c5557af42733d20fb923480512d16e4a`（A 线试点扩量：`5218f73` 自助改密 → `f0a2583` 登录预热 / 配额徽标 → `ab1e8b0` 教程与边界 → `f3a6fbd` 竞态与文案收口）；dev `main` 同 SHA，`origin/main` 仍为 `d2a4eff`（尚未补推）。`selfcheck.version` 由 MCP 工具面读取；直接 GET `http://192.168.88.4:8000/selfcheck` 返回 404 属正常（该路径不是工具入口），不要据此判服务失败。
+- **当前运行基线**：测试 checkout / 七容器镜像 tag / `/etc/videocraft/compose.env` 的 `VC_IMAGE_TAG` 同为 `f3a6fbd6c5557af42733d20fb923480512d16e4a`（A 线试点扩量：`5218f73` 自助改密 → `f0a2583` 登录预热 / 配额徽标 → `ab1e8b0` 教程与边界 → `f3a6fbd` 竞态与文案收口）；dev `main` 与 `origin/main` 同 SHA（2026-12-06 已补推）。`selfcheck.version` 由 MCP 工具面读取；直接 GET `http://192.168.88.4:8000/selfcheck` 返回 404 属正常（该路径不是工具入口），不要据此判服务失败。
 - **入口与职责**：浏览器 `http://192.168.88.4:8080`（web，未认证 302 `/login`）、gateway `:8081`、supervisor `:8082`、MCP `:8000`；客户端 `opencode.json` / `.mcp.json` 仍只连测试环境 HTTP。服务端开发环境无常驻服务。
 - **回滚**：`sed -i 's/^VC_IMAGE_TAG=.*/VC_IMAGE_TAG=ca5f0ecb905cfa85c0bbee425476311a097adf87/' /etc/videocraft/compose.env && systemctl restart videocraft-compose`（备份 `/root/deploy-backups/compose.env.20261205-pilot`，旧镜像保留、无 DB schema 变更）。涉及宿主级改动先报告用户并等确认，不直接执行。
 - **存储与写边界**：raw 只读、projects/output 可写，三处 NAS 自 2026-11-21 起为 systemd `.mount` 常驻（fstab 原件 `/root/deploy-backups/fstab-20261121-131141`）；写边界由 `[storage].namespace` 的 `dev` / `test` 区分。容器化 encode 池不挂 `projects`，烧录 `srt_uri` 必须落 `output` 根；容器模式 `asr.detail` 由 asr 池推导。契约唯一事实源见 `docs/agents/editing-mcp-capability-matrix.md`，决策见 ADR-0004 / 0007 / 0008。
