@@ -1,6 +1,6 @@
 # VideoCraft 领域术语表
 
-单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补；「访问形态」节 2026-11-28 随 ADR-0006 增补（未经 grill-with-docs）；「用户空间」2026-11-29 随多用户路线对比 spike 增补（未经 grill-with-docs）；「审片页」等四条 2026-11-30 随浏览器看片改字幕规划经 `/grill-with-docs` 解析；「多用户网页访问」节 2026-12-01 随 ADR-0008 增补（未经 grill-with-docs）。约定见 `docs/agents/domain.md`。
+单一领域上下文：Windows 客户端工作目录 + 服务端 NAS 剪辑链路 + OpenCode V2 插件分发。只收录本项目特有概念，不收录通用编程概念。术语由 2026-11-12 `/grill-with-docs` 评审解析；「任务执行与隔离」节 2026-11-20 随 ADR-0004 增补（未经 grill-with-docs）；「HTTP 入口」2026-11-23 随 ADR-0005 增补；「访问形态」节 2026-11-28 随 ADR-0006 增补（未经 grill-with-docs）；「用户空间」2026-11-29 随多用户路线对比 spike 增补（未经 grill-with-docs）；「审片页」等四条 2026-11-30 随浏览器看片改字幕规划经 `/grill-with-docs` 解析；「多用户网页访问」节 2026-12-01 随 ADR-0008 增补（未经 grill-with-docs）。2026-12-06 基线修订：退役 spike 术语改为历史口径，运行基线以 `AGENTS.md` 为准。约定见 `docs/agents/domain.md`。
 
 ## 环境与用户
 
@@ -72,9 +72,9 @@ _Avoid_: `config.transform`、`options.transform`（上一轮原型笔记的误�
 harness 运行在服务端、客户端仅需浏览器的访问形态；与既有「客户端 harness + plugin」形态并存，是增量渠道而非替代（ADR-0006）。一期 spike 载体为服务端 harness；多用户载体现为**每用户一个 OpenCode 容器 + 统一 Web 控制面**（ADR-0008，2026-12-02 已发布），进程非 root、只读根、无 shell/插件/NAS/GPU/socket；ADR-0006 早先的 rootless 定案已被取代，rootless / 微VM 只作后续加固选项。
 _Avoid_: Web 版、网页版（未区分 spike 载体与最终产品形态）、替代客户端形态
 
-**服务端 harness**（spike 实体）:
-测试环境宿主上常驻的 `opencode serve` 实例（systemd 单元，`0.0.0.0:4096`，`OPENCODE_SERVER_PASSWORD` 共享密码），workspace 在 `/opt/videocraft-webharness`，经项目级 `.opencode/plugins/` 装载 videocraft 插件副本，复用同一套 MCP / skills / 流程指令。持密码者 ≈ 服务器 shell（ADR-0006 R1）。
-_Avoid_: OpenCode 服务（易与 `opencode service` 子命令混淆）、常驻服务（范围过大，MCP / Worker 也是）、4096 服务
+**服务端 harness**（已退役的 spike 实体）:
+2026-11-29 至 2026-12-05 曾存在于测试环境宿主的 `opencode serve` 实例（systemd 单元 `videocraft-webharness`，`0.0.0.0:4096`，共享 `OPENCODE_SERVER_PASSWORD`，workspace `/opt/videocraft-webharness`）；曾持密码者 ≈ 服务器 shell（ADR-0006 R1）。单元与 workspace 已退役归档，现网入口只有 Web 控制面 + 每用户 OpenCode 容器（ADR-0008）。
+_Avoid_: 把 `4096` / 共享密码当现网入口、OpenCode 服务（易与 `opencode service` 子命令混淆）、常驻服务（范围过大，MCP / Worker 也是）
 
 **harness 两步走**:
 先 OpenCode V2 服务端模式验证「浏览器形态有没有人要」，结论为 Go 且确认需要多用户时才引入多用户载体（ADR-0006 决策 5）。Phase 1 于 2026-11-29 判 Go 后，2026-12-01 的 ADR-0008 直接给出多用户载体并已于 12-02 发布：每用户 OpenCode 容器 + Web 控制面 + 模型网关 + 容器监督器；LibreChat / HarnessRouter CE 降为备选，微VM 不启用。该两步走已走完，不再以「Phase 2 未触发」为由限制多用户改造（互联网暴露前仍须重评 ADR-0001/0004/0006/0007/0008）。

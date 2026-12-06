@@ -3,6 +3,8 @@
 > 4 台 Linux 宿主机：2×RTX 2060（6GB / Turing / sm_75）、2×RTX 3060（12GB / Ampere / sm_86），CPU 与内存各不相同。自研剪辑 MCP server 经单机 HTTP 入口把算力暴露给 Windows AI harness；worker 为编解码、ASR、OCR、数据可视化；headless 批处理为主、偶尔审片。
 >
 > 本手册是**部署方案**。先在 3060-A 完整跑通，再复制到另外三台。
+>
+> **状态（2026-12-06）：** 本手册是未来四机方案草案，不是当前运行基线；当前测试环境为 docker compose 七容器，ADR-0004 已否决 GPU worker 层用 rootless podman 替代 docker。落地前须以 ADR 重新裁决，不据此改现网。
 
 ---
 
