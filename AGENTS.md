@@ -5,7 +5,7 @@
   - `/opt/videocraft/` 是服务端测试环境。
   - `/root/projects/videocraft/` 是服务端开发环境。
 - 在远端执行操作时，按上述路径区分测试与开发环境；不要混淆两者。
-- 远程执行约定：PowerShell 里整条 `ssh` 命令用单引号包裹、内层 bash 双引号原样保留。写配置用 `printf` 追加，写完立即 `tail`/`grep` 验证（示例：`ssh ZZZ.Video 'printf "\n[caption]\ndevice = \"cuda\"\n" >> /opt/videocraft/videocraft.local.toml'`）；传脚本执行时先把脚本写成**本地临时文件**，用 `Get-Content -Raw -Encoding UTF8 '<本地.py>' | ssh ZZZ.Video 'python3 -'` 从 stdin 喂入，执行后删除临时文件——不要尝试 here-doc 或本地变量拼接。
+- 远程执行约定：PowerShell 里整条 `ssh` 命令用单引号包裹、内层 bash 双引号原样保留。写配置用 `printf` 追加，写完立即 `tail`/`grep` 验证（示例：`ssh ZZZ.Video 'printf "\n[caption]\ndevice = \"cuda\"\n" >> /opt/videocraft/videocraft.local.toml'`）；传脚本执行时先把脚本写成**本地临时文件**，用 `Get-Content -Raw -Encoding UTF8 '<本地.py>' | ssh ZZZ.Video 'python3 -'` 从 stdin 喂入，执行后删除临时文件——不要尝试 here-doc 或本地变量拼接。经 stdin 传口令 / 令牌前先执行 `$OutputEncoding=[Text.UTF8Encoding]::new($false)` 关掉 BOM；工具链坑位见 `docs/agents/agent-tooling-notes.md`。
 - 远端 git push：两个 checkout 的 HTTPS remote 均无凭据。从本地 `gh auth token` 取 token，经 ssh stdin 读入远端变量后先 `tr -d "\r\n"` 去 CR，再用 `python3` 的 `urllib.parse.quote` 做 URL 编码（PowerShell 管道会带 CR、令牌含特殊字符时裸拼 URL 会报 `bad/illegal format`），用 `git -C <checkout> push "https://yecllsl:${enc}@github.com/yecllsl/videocraft-mcp.git" main` 推送，用完 `unset tok enc`（token 不落盘、不进 git config，回显先脱敏）；该方式不刷新 `origin/main`，随后以同一编码 token `git fetch ... main:refs/remotes/origin/main` 同步引用。测试 checkout 无 remote，只做本地提交。
 - 三者职责：客户端工作目录只放配置、skills 与轻量记录，媒体和产物都在服务端 NAS；服务端开发环境用于实现与验证、无常驻服务；服务端测试环境是常驻 MCP / Worker、客户端默认连接的目标。下文及文档中的「开发环境 / 测试环境」均指这两个服务端环境。
 
@@ -28,6 +28,7 @@
 - **发布与验收（G6）**：版本策略按 ADR-0004——镜像 tag = 合入 commit 完整 40 位 SHA，回滚即重指上一个 SHA tag；验收为 `selfcheck` 的 `version` 断言（tag 与目标 SHA 一致）+ 一次 live preflight。
 - **配置变更两档**：`videocraft.local.toml` 等服务端配置——一般配置记 `progress.md`（改前/改后值 + 验证输出），重启服务 + `selfcheck` 通过即完成；触及工具契约的配置（如 preview 限额与 `PREVIEW_TOO_LARGE` 语义）须同步更新唯一事实源 `docs/agents/editing-mcp-capability-matrix.md`。
 - **执行工作区**：SDD 产物落在执行所在的 working tree（通常为服务端开发 checkout），客户端 `.scratch/` 只留门禁结论与证据摘要。
+- **工具链坑**：SDD 脚本 CRLF、只读 subagent、worktree 位置与清理，见 `docs/agents/agent-tooling-notes.md`（触发：G3–G5 或远程传密钥）。
 - **生产环境专项**：`docs/四机GPU部署手册-v2.md` 是未来四机方案草案（rootless podman / CDI），与当前 docker compose 运行基线不同；semver / changelog / 灰度发布仍待该方案真正落地后再以 ADR + 本段补入，当前不预写。
 
 ## Agent skills
