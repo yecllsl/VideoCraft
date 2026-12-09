@@ -42,10 +42,11 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 调用 `videocraft_selfcheck`，逐项确认；任一不满足即停止并给出可执行文案（区分未连内网 / 服务未启动 / 令牌无效 / NAS 未挂载 / asr 模型未就绪）：
 
 - `ok`、`core_ok`、三个存储根 healthy、worker alive；`capabilities.nvenc.status` 只把 `ok` 视为可用。容器化部署会多出纯加法字段 `pools` / `deployment`，且 `asr.status` 由 asr 池的 `model_ready` 推导——判定口径见 `docs/agents/editing-mcp-capability-matrix.md` 的「Deployment口径」；不要因为多出字段就当作契约变更，也不要在技能里复制字段表。
-- `tools/list` 含契约文档列出的 12 个工具（含 `burn_subtitles`、`create_review_link`）；`capabilities.subtitle_namespace` 必须为 `test`；`capabilities.asr.status` 必须为 `configured`。若为 `unavailable`，说明 asr 池没有 worker 报 `model_ready=true`：等该池就绪（必要时由运维重启 asr 容器）后重跑 selfcheck，不按令牌/NAS 故障排查，也不改客户端配置；若 `pools` 字段缺失（宿主兼容模式），`asr.status` 按原逻辑仍存在，按能力矩阵「Deployment口径」处理，不当成契约变更。
+- `tools/list` 含契约文档列出的 13 个工具（含 `list_projects`、`burn_subtitles`、`create_review_link`）；`capabilities.subtitle_namespace` 必须为 `test`；`capabilities.asr.status` 必须为 `configured`。若为 `unavailable`，说明 asr 池没有 worker 报 `model_ready=true`：等该池就绪（必要时由运维重启 asr 容器）后重跑 selfcheck，不按令牌/NAS 故障排查，也不改客户端配置；若 `pools` 字段缺失（宿主兼容模式），`asr.status` 按原逻辑仍存在，按能力矩阵「Deployment口径」处理，不当成契约变更。
 - 显式调用 `storage_probe`：raw `write_denied=passed`，projects/output 的 create/read/delete/cleanup 均 `passed`。
 - 用 `list_directory` 读取素材清单与输出基线，遍历分页 cursor 至结束；**URI 不带尾部 `/`**；输出基线用项目级 URI（如 `nas://output/test/<项目>`），只给到 `nas://output/test` 会被拒；目录尚不存在时返回空 `entries`，可当基线，且**不代表不可写、不是阻塞**。
-- **开项目验收点**：确定本次唯一项目名（不复用历史；试点期项目名带个人前缀，避免全局撞名），按契约速查的模板提交一段真实 `transcribe_candidate`（`nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`），确认 `queued → succeeded`；这段可直接作为第一段话术的候选产物，不重复提交。项目目录由服务端自动创建，**不预建目录、不新增 MCP 接口、不改写到 `output`**。失败时原样记录 `error_code` / `error_detail` 再按故障表处置，不得自行归因或整体停机。
+- **开项目验收点**：先调 `list_projects`（无入参）取当前用户已认领项目；若本次沿用已有项目，直接取其 `uri` 的项目段，不要猜名或试错拼路径。开新项目才确定唯一项目名（不复用历史；试点期项目名带个人前缀，避免全局撞名），按契约速查的模板提交一段真实 `transcribe_candidate`（`nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`），确认 `queued → succeeded`；这段可直接作为第一段话术的候选产物，不重复提交。项目目录由服务端自动创建，**不预建目录、不新增 MCP 接口、不改写到 `output`**。失败时原样记录 `error_code` / `error_detail` 再按故障表处置，不得自行归因或整体停机。
+- **项目入口只有一条**：会话里给出项目名 → 首段 `transcribe_candidate` → 服务端建目录。用户在 OpenCode「添加项目 / 打开项目」对话框看到「无法读取此文件夹」时，这是控制面对 `/api/fs/*` 的固定 403（防止经 `/proc/self/environ` 外带 MCP Token 与网关令牌），属于预期行为；按上述会话流程继续即可，不把它判为项目不存在、令牌失效或 NAS 故障，也不改用 SSH 在服务端预建目录。
 - 任何工具失败都先原样记录 `error_code` / `error_detail`，再决定下一步；不要把推断当成错误信息。
 - 不要在日志或命令行打印令牌。
 
@@ -97,8 +98,8 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 |---|---|
 | 401 / 工具列表为空 | 确认 `oauth: false` 还在、`VIDEOCRAFT_MCP_TOKEN` 已设置并被进程继承；改环境变量后重开应用 |
 | `INVALID_URI: empty/dot/dotdot path segment` | `list_directory` 的 URI 带了尾部 `/`，去掉即可 |
-| `INVALID_URI: directory must be within an allowed project` | 非 `raw` 根只给到 namespace 一级（如 `nas://output/test`）；补上项目名 |
-| `INVALID_URI: outputs must be .txt/.srt in one configured project` | 候选输出 URI 结构不合规：层级不足、`namespace` 段错、两个输出不同目录或后缀不对。按契约速查模板写 `nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`；**与项目目录是否存在无关，不要去建目录、改路径或改写到 `output`** |
+| `INVALID_URI` 且 detail 给出 `nas://raw/<path>` 或 `nas://projects` / `nas://output` 的项目级形状 | 非 `raw` 根只给到 namespace 一级（如 `nas://output/test`）；按 detail 的形状补上项目名。**这是 URI 结构校验，不是写入权限故障** |
+| `INVALID_URI` 且 detail 给出 `nas://projects/test/<项目>/<文件名>.txt` 与 `.srt` 形状 | 候选输出 URI 结构不合规：层级不足、`namespace` 段错、两个输出不同目录或后缀不对。按契约速查模板写 `nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`；**与项目目录是否存在无关，不要去建目录、改路径或改写到 `output`** |
 | `TRANSCRIBE_FAILED` 且 detail 含 `no audio track` | 素材无音轨：记为「无语音」，不重试、不按服务故障排查，跳过该素材的 ASR 继续流程 |
 | `NAS_UNAVAILABLE` / `root 'projects' not mounted or inaccessible` | encode 池不挂 `projects`，烧录的 `srt_uri` 落在 `nas://projects/...`，**不是 NAS 整体故障**：先不要查挂载或令牌。把校订 SRT 经 SMB 复制到 output 项目目录（如 `\\192.168.100.58\videocraft-output\test\<项目>\<文件名>.srt`），改用 `nas://output/test/<项目>/<文件名>.srt` 重新提交，`output_uri` 另取唯一名，不重试同一目标 |
 | `worker_warning=WORKER_UNAVAILABLE` | 容器化模式目标 kind 所属池无存活 worker；`ok:true` **不代表健康受理**。查 `selfcheck.pools` 对应池 `alive`/`workers[].model_ready`，等待或由运维重启该池后重查任务；不要重复提交同一目标 |

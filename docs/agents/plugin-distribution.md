@@ -61,7 +61,7 @@ SDK 已自带组件（`mcp/server/auth/handlers/`：`authorize.py` / `token.py` 
 
 **验收标准**
 
-- WorkBuddy 桌面版用**标准 HTTP 连接器**（`type: http` + `headers`）完成 OAuth 后连上并列出当前 12 个工具（清单以 `docs/agents/editing-mcp-capability-matrix.md` 为准）。
+- WorkBuddy 桌面版用**标准 HTTP 连接器**（`type: http` + `headers`）完成 OAuth 后连上并列出当前 13 个工具（清单以 `docs/agents/editing-mcp-capability-matrix.md` 为准）。
 - 官方 MCP SDK 客户端 `streamable_http_client` 在**不注入自定义头**的情况下能完成 OAuth 并连接。
 - 现有 OpenCode 路径（`oauth:false` + 静态 Bearer）不回归。
 - 无凭据请求仍返回 401 + 正确的 `WWW-Authenticate`，但元数据指向可达的 AS。
