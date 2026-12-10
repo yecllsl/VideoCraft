@@ -26,6 +26,7 @@
 - selfcheck 增加纯加法 `pools` 明细、`all_ok`（= `core_ok`）、`deployment` 字段，顶层 `worker.alive` 保留（客户端预检 grep 不破）。G2 评审 B3 处置（用户 2026-11-20 冻结路线 B）：**隔离边界不变**——MCP 容器仍无 GPU 设备与模型目录可见性（A7 不变，不注入 NVIDIA utility、不给 mcp 挂 `.runtime/models`）；容器化模式下 `core_ok` 与 `capabilities.asr.status` 改由 asr 池心跳的 per-worker `model_ready` 推导，兼容模式（宿主 systemd）行为完全不变。工具签名 / 超时 / 错误码 / 字段类型与枚举不变；推导口径按部署形态切换是本 ADR 的显式后果。
 - ADR-0002 的「零仓库代码改动」结论随之失效；其 CUDA 字幕增量的 live 证据继续有效。
 - 已知天花板（ponytail）：容器隔离等级为 namespace + seccomp——参数驱动的 ffmpeg / whisper 任务够用，执行任意提交代码须升级每任务一次性容器（见复核条件）。
+- **2026-12-10 强化（hotfix，非新决策）**：encode 池只挂 `raw`(ro) + `output`(rw)、不挂 `projects` 的隔离边界保持不变。此前 MCP 提交边界用自身容器（挂三根）的 resolver 校验 `srt_uri`，`nas://projects/...` 的烧录 SRT 因此被接受并在 worker 确定性失败（`NAS_UNAVAILABLE`，空跑 3 次重试）。现按 `pools` 判定部署形态：容器模式下 `projects` SRT 在提交边界即被 `INVALID_URI` 拒绝（detail 指向 output 根与审片修订 `-revN.srt`），不入队；宿主兼容模式语义不变。错误码集合、工具签名、挂载集合均不变。
 
 ## 复核触发条件
 
