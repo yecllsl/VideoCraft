@@ -11,12 +11,16 @@ OpenCode 按 `description` 把本 skill 列入 `<available_skills>`，由 agent 
 
 ## 0. 运行环境（地址固定，不要改）
 
+<!-- web-omit -->
 本 skill 运行在客户端（Windows 侧）工作目录的 OpenCode V2 项目根；服务端开发环境不参与剪辑流程。
+<!-- /web-omit -->
 
 | 项 | 固定值 |
 |---|---|
+<!-- web-omit -->
 | MCP | 服务端测试环境 `{{SERVER_URL}}/mcp`；客户端项目根 `opencode.json` 里 `oauth: false` + 静态 Bearer |
 | 令牌 | `opencode.json` 用 `{env:{{TOKEN_ENV}}}` 引用，**不写进任何文件、命令行或日志** |
+<!-- /web-omit -->
 | 命名空间 | `test` |
 | 素材 | `nas://raw/<项目>/`（只读） |
 | ASR 候选 | `nas://projects/test/<项目>/asr/`（按契约模板写 URI；目录由服务端自动创建，无需预建） |
@@ -26,6 +30,7 @@ OpenCode 按 `description` 把本 skill 列入 `<available_skills>`，由 agent 
 <!-- /web-omit -->
 | 成片规格 | 1920×1080 / 60 fps |
 
+<!-- web-omit -->
 > `oauth: false` 是直连静态 Bearer 的关键，**不要删**；删掉后 OpenCode 会进入 OAuth，而测试环境没有授权服务器，必然卡在 401。
 
 无 IDE MCP 面板时用 PowerShell 静态 Bearer 直连 HTTP：先 `initialize` 并取响应头 `mcp-session-id`，再发无 id 的 `notifications/initialized`，之后 `tools/call` 带 `Mcp-Session-Id`；SSE 响应取 `data:` 行解析。骨架（`TOKEN` 只从环境读，不进文件/命令行）：
@@ -36,10 +41,11 @@ $r=Invoke-WebRequest $u -Method Post -Headers $h -Body '{"jsonrpc":"2.0","id":1,
 $h['Mcp-Session-Id']=([string]$r.Headers['mcp-session-id']).Trim(); $null=Invoke-WebRequest $u -Method Post -Headers $h -Body '{"jsonrpc":"2.0","method":"notifications/initialized"}' -UseBasicParsing
 $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_selfcheck","arguments":{}}}'; $x=Invoke-WebRequest $u -Method Post -Headers $h -Body $j -UseBasicParsing; (($x.Content -split "`n"|?{$_ -like 'data:*'})[0].Substring(5)|ConvertFrom-Json).result.content[0].text
 ```
+<!-- /web-omit -->
 
 ## 1. 预检（干净客户端先跑这一段）
 
-**首次接入或换了客户端环境**：确认令牌已由进程继承、`oauth: false` 仍在、`<available_skills>` 同时列出两个流程 skill、契约文档 `docs/agents/editing-mcp-capability-matrix.md` 存在；IDE 内置 MCP 面板显示「需要认证」时改用 `oauth: false` 的直连客户端（或 PowerShell 静态 Bearer 直连），不要据此判定服务不可用。<!-- web-omit -->再确认三处 SMB 共享可读可写（raw 只读）。<!-- /web-omit -->
+**首次接入**：确认 `<available_skills>` 同时列出两个流程 skill、契约文档 `docs/agents/editing-mcp-capability-matrix.md` 存在。<!-- web-omit -->换了客户端环境时，确认令牌已由进程继承、`oauth: false` 仍在；IDE 内置 MCP 面板显示「需要认证」时改用 `oauth: false` 的直连客户端（或 PowerShell 静态 Bearer 直连），不要据此判定服务不可用。再确认三处 SMB 共享可读可写（raw 只读）。<!-- /web-omit -->
 
 调用 `videocraft_selfcheck`，逐项确认；任一不满足即停止并给出可执行文案（区分未连内网 / 服务未启动 / 令牌无效 / NAS 未挂载 / asr 模型未就绪）：
 
@@ -54,11 +60,11 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 
 ## 2. 审批闸门（不可绕过）
 
-删除清单状态不是「已确认」时，停在判读与草稿：**不调用 `submit_assemble`**。「已确认」只能由用户置位，且必须在合成之前；第 5 步只回填实际结果，不得事后补写确认。
+删除清单状态不是「已确认」时，停在判读与草稿：**不调用 `confirm_edit_plan` 或 `submit_assemble`**。「已确认」只能由用户置位，且必须在合成之前；第 5 步只回填实际结果，不得事后补写确认。
 
 删除清单由 `videocraft-cut-decision` 产出；用户一次确认时可能勾掉删除项或改写空镜区间，以确认后的版本为准。字幕中间态另需用户一次确认（见 3.5）；未确认不得当作定稿字幕。
 
-统一闸门顺序：判读清单 → 用户确认 → `confirm_edit_plan(project, storyboard, note?)` → `submit_assemble`。`confirm_edit_plan` 提交结构化 storyboard，摘要由服务端计算；未通过时 `submit_assemble` 返回 `CONFIRMATION_REQUIRED`，不入队。第 5 步只回填实际结果，不得事后补写确认。
+统一闸门顺序：判读清单 → 用户确认 → `confirm_edit_plan` → `submit_assemble`。调用 `confirm_edit_plan(project, storyboard, note?)` 提交结构化 storyboard，摘要由服务端计算；未通过时 `submit_assemble` 返回 `CONFIRMATION_REQUIRED`，不入队。字幕中间态同为「校订表确认后再 `burn_subtitles`」。第 5 步只回填实际结果，不得事后补写确认。
 
 **硬阻塞与待补信息分开**：只有连接 / 预检 / 上述闸门失败才整体停止。空镜入出点等待用户回填、`extract_frames` 拿不到帧等属于「待补信息」，清单里写「待用户指定」即可继续推进 ASR 与草稿，由一次确认闸门收口；不得因此停掉整条流程。
 

@@ -48,7 +48,7 @@ LLM 依据上下文与领域术语先做词级判断，产出**校订表**（原
 
 清单不是「已确认」时，不进入编排与提交，不产生成片。用户一次确认即授权后续自动完成；确认时可以勾掉某个删除项、改写空镜区间或补充核听结论。
 
-统一闸门顺序：判读清单 → 用户确认 → `confirm_edit_plan(project, storyboard, note?)` → `submit_assemble`；字幕中间态在用户确认校订表后再 `burn_subtitles`。`confirm_edit_plan` 传结构化 storyboard、摘要由服务端计算，未确认时 `submit_assemble` 返回 `CONFIRMATION_REQUIRED`。`videocraft-edit` 只回填实际结果，不得事后补写确认。
+统一闸门顺序：判读清单 → 用户确认 → `confirm_edit_plan` → `submit_assemble`。调用 `confirm_edit_plan(project, storyboard, note?)` 传结构化 storyboard、摘要由服务端计算，未确认时 `submit_assemble` 返回 `CONFIRMATION_REQUIRED`。字幕中间态同为「校订表确认后再 `burn_subtitles`」。`videocraft-edit` 只回填实际结果，不得事后补写确认。
 
 话术 ASR 与空镜入出点互不依赖，可并行推进；只有连接 / 预检失败或审批闸门未置位才整体停止。工具失败先原样记录 `error_code` / `error_detail`，不得自行归因后停机。
 

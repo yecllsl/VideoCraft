@@ -13,18 +13,27 @@ const TEMPLATES = path.join(PLUGIN, "templates");
 
 // web 目标两段式校验：闸门段 / 红线段哈希必须与源逐字一致；任一不符返回 ok:false
 // 并列出差异段名（段名进入 failures，供调用方定位，不修改断言使其通过）。
-function verifyWebBaseline() {
+function verifyWebBaseline(root = ROOT) {
   const failures = [];
   for (const id of IDS) {
-    const sourceText = fs.readFileSync(path.join(ROOT, ".agents/skills", id, "SKILL.md"), "utf8");
-    const generated = path.join(PLUGIN, "web-skills", id, "SKILL.md");
+    const sourceText = fs.readFileSync(path.join(root, ".agents/skills", id, "SKILL.md"), "utf8");
+    const generated = path.join(root, "plugin/videocraft/web-skills", id, "SKILL.md");
     if (!fs.existsSync(generated)) {
       failures.push(`${id}: missing generated web skill`);
       continue;
     }
     const webText = fs.readFileSync(generated, "utf8");
-    if (webGateHash(sourceText) !== webGateHash(webText)) failures.push(`${id}: gate`);
-    if (webRedlineHash(sourceText) !== webRedlineHash(webText)) failures.push(`${id}: redline`);
+    try {
+      const sourceGate = webGateHash(sourceText);
+      const webGate = webGateHash(webText);
+      const sourceRedline = webRedlineHash(sourceText);
+      const webRedline = webRedlineHash(webText);
+      if (sourceGate !== webGate) failures.push(`${id}: gate`);
+      if (sourceRedline !== webRedline) failures.push(`${id}: redline`);
+    } catch (error) {
+      if (!error.message.startsWith("web baseline: heading not found:")) throw error;
+      failures.push(`${id}: gate/redline heading missing`);
+    }
     if (webText.includes("<!-- web-omit -->") || webText.includes("<!-- /web-omit -->")) {
       failures.push(`${id}: web-omit markers`);
     }
@@ -32,6 +41,7 @@ function verifyWebBaseline() {
   return { ok: failures.length === 0, failures };
 }
 
+function main() {
 const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
 assert.ok(
   nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 7),
@@ -43,6 +53,7 @@ const CHECKS = [
   ["q6.test.js", "q6: ok"],
   ["burn-srt-guard.test.js", "burn-srt-guard: ok"],
   ["templates.test.js", "templates: ok"],
+  ["web-baseline.test.js", "web-baseline-test: ok"],
   ["contract-copy.test.js", "contract-copy: ok"],
   ["load.test.js", "load: ok"],
 ];
@@ -107,5 +118,8 @@ try {
 
 console.log("release-gate: local checks passed (exit 0 = local only; release NOT approved)");
 console.log("plugin-release: requires separate live tools/list verification (this script cannot approve release)");
+}
+
+if (require.main === module) main();
 
 module.exports = { verifyWebBaseline };

@@ -17,8 +17,8 @@ const ORIGINAL = {
 // 两段式 BASELINE：客户端目标锁整文件哈希 + 模板可复现源；web 目标锁按标题边界提取的
 // 闸门段 / 红线段哈希。闸门段允许增补 confirm_edit_plan 调用行，其余 locked 文本与红线约束逐字不变。
 const BASELINE = {
-  ".agents/skills/videocraft-edit/SKILL.md": "4d9138b68896775fb1da1d699616d3ae860d64b6544a5263cb99752b0502b757",
-  ".agents/skills/videocraft-cut-decision/SKILL.md": "a4d3840e2bb5dfd9208639aad0ea16d2d41ea96d65e49148c232adf822c9f1b7",
+  ".agents/skills/videocraft-edit/SKILL.md": "f8f36958b710dee52680be7c2a676e233c4ba8da47455e13e6401fd7d23d131c",
+  ".agents/skills/videocraft-cut-decision/SKILL.md": "52e374d0efd6ce3c6ebdd9a458dbe9776b5cfa3ff650ad33443c442b2d005dda",
 };
 const REQUIRED_TOKENS = {
   ".agents/skills/videocraft-edit/SKILL.md": ["{{SERVER_URL}}", "{{TOKEN_ENV}}", "{{SMB_HOST}}"],
@@ -28,6 +28,23 @@ const PAIRS = [
   [".agents/skills/videocraft-cut-decision/SKILL.md", "plugin/videocraft/templates/videocraft-cut-decision.SKILL.md.tpl"],
 ];
 const SOURCES = PAIRS.map(([src]) => src);
+
+// Catch a missing confirmation call, obsolete direct-submit instruction, or
+// client-only connection instructions leaking into the browser artifact.
+for (const src of SOURCES) {
+  const source = fs.readFileSync(path.join(ROOT, src), "utf8");
+  const id = path.basename(path.dirname(src));
+  const web = fs.readFileSync(path.join(ROOT, "plugin/videocraft/web-skills", id, "SKILL.md"), "utf8");
+  for (const text of [source, web]) {
+    assert.ok(text.includes("confirm_edit_plan(project, storyboard, note?)"), `${src}: missing confirmation signature`);
+    assert.ok(text.includes("CONFIRMATION_REQUIRED"), `${src}: missing confirmation error`);
+    assert.ok(text.includes("判读清单 → 用户确认 → `confirm_edit_plan` → `submit_assemble`"), `${src}: missing unified gate order`);
+    assert.ok(!/直接(?:调用|提交) `submit_assemble`/.test(text), `${src}: obsolete direct-submit instruction`);
+    assert.ok(!/直接\s*`?submit_assemble/.test(text), `${src}: obsolete direct submit`);
+    assert.ok(text.includes("校订表确认后再 `burn_subtitles`"), `${src}: missing subtitle confirmation`);
+  }
+  assert.ok(!/PowerShell|powershell|Invoke-WebRequest|静态 Bearer|运行在客户端（Windows 侧）/.test(web), `${src}: client connection instructions leaked into web`);
+}
 
 function baselineHash(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
