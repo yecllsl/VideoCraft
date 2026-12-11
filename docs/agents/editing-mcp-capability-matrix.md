@@ -69,6 +69,12 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 连接：`http://192.168.88.4:8000/mcp`，`oauth: false` + 静态 Bearer（令牌只在环境变量中，不进文件、命令行、日志）。命名空间 `test`。客户端经 SMB 顺畅访问 NAS 音视频，不安装任何操作系统自带工具以外的工具。
 
+## 确认门禁（2026-12-11）
+
+`confirm_edit_plan(project, storyboard, note?)` 是第 14 个工具。它校验与合成相同的 storyboard 后记录一次确认；`submit_assemble` 必须消费同一 canonical digest，否则返回 `CONFIRMATION_REQUIRED`。canonical JSON 使用 `sort_keys=True, ensure_ascii=False, separators=(",", ":")`，SHA-256 为小写十六进制。确认消费是原子且仅成功入队时消费；入队失败可重试，第二次并发提交被拒。storyboard 合法键为 `title`、`size`、`fps`、`shots` 及 shot 的 `video`、`image`、`card`、`text`、`subtitle`、`audio`、`start`、`duration`、`audio_start`、`section`；`limit` 最大 25，ASR 输出模板为 `nas://projects/test/<项目>/asr/<文件名>.txt` 与同目录 `.srt`，同源取段时 `start` 与 `audio_start` 填同值。
+
+审批 `always` 在 Web 控制面全局降级为 `once`，并审计 plan digest、项目名、镜头数和总时长。
+
 ## 多用户访问（ADR-0008，2026-12-01）
 
 浏览器是唯一入口：用户登录 Web 控制面后使用自己的 OpenCode 容器，MCP 面只服务容器内 Agent。工具契约本身不变，下面四节只描述新增的认证、归属、调度与审片代理语义；`multiuser.toml` 缺失时仍是单令牌兼容模式，原有字段与判定不变。
@@ -98,6 +104,6 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 ### 特权与门禁
 
-`submit_assemble`、`burn_subtitles` 在 OpenCode UI 中为 `ask`：每次调用先在浏览器里由用户确认（控制面写 `audit(action="approval")`），拒绝则不产生任务。这是 **UI 门禁 + 审计，不是 MCP 安全边界**——MCP 侧真正的越权防线是每用户令牌加项目 / 任务归属。用户管理（建用户、禁用、签发与吊销令牌、改配额、取消与重排任务）只经服务端管理员 CLI，MCP 面不暴露任何管理接口。
+`submit_assemble` 在 OpenCode UI 中为 `allow`，但 MCP 侧要求先调用 `confirm_edit_plan`；`confirm_edit_plan` 为 `ask`，`burn_subtitles` 保持 `ask`。这是 **MCP 确认门禁 + UI 审计，不是项目归属替代**——MCP 侧真正的越权防线仍是每用户令牌加项目 / 任务归属。用户管理（建用户、禁用、签发与吊销令牌、改配额、取消与重排任务）只经服务端管理员 CLI，MCP 面不暴露任何管理接口。
 
 
