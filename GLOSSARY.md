@@ -142,6 +142,14 @@ _Avoid_: 共享令牌、会话令牌、API key
 管理员维护、由控制面编译为 OpenCode 系统级硬策略和 MCP 工具权限的配置；用户不能覆盖，普通 profile 不能突破无 shell、无插件、无宿主挂载的安全地板（ADR-0008）。
 _Avoid_: 权限提示词、用户配置、软限制
 
+**Web skill 白名单**:
+多用户 OpenCode 容器内唯一允许加载的两个只读流程 skill（`videocraft-edit` / `videocraft-cut-decision`），由管理员预装并经 OpenCode 原生 `skills` 配置字段加载，不是用户插件、不是代码执行；`plugin.use` 与 `shell` 仍 deny（ADR-0009）。
+_Avoid_: 用户插件、通用 skill 市场、可写 `/data` 里的 skill
+
+**方案确认门禁**:
+`submit_assemble` 入队前由服务端强制校验的、绑定 storyboard canonical digest 的用户确认，由 `confirm_edit_plan(project, storyboard, note?)` 写入；摘要由服务端计算（Web 容器无 shell/execute）。用户确认对象是删除清单，storyboard 是执行产物；校验与消费同事务，消费点为成功入队（ADR-0009）。
+_Avoid_: OpenCode 的 ask 卡、审批 `always`、事后补写确认
+
 **公平队列**:
 在现有 JobStore 上按 owner 轮转的 GPU 任务调度规则；默认每用户最多 1 个活跃任务，上限、队列长度和优先级可配置（ADR-0008）。
 _Avoid_: GPU 并行、worker 池、优先级队列
