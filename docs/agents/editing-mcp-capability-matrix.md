@@ -22,7 +22,7 @@ Scope: the approved NAS editing workflow, as exposed by the single Streamable HT
 | Script-to-storyboard skeleton | `script_to_storyboard_tool` | Not exposed | Intentionally excluded | Client can prepare/inspect the storyboard; remote assembly accepts validated structured storyboard |
 | Hard-subtitle burn | `burn_subtitles` (core) | `burn_subtitles(video_uri, srt_uri, output_uri)` async job | Remote required | Fixed `nvenc_1080_final` profile, constrained logical URIs, exclusive publish; no remote shell, no SSH; contract tests in development and a real burn in the test env |
 
-Remote tool inventory deployed to the test environment (13 tools): `videocraft_selfcheck`, `probe_media`, `extract_frames`, `list_directory`, `list_projects`, `storage_probe`, `strict_subtitles`, `transcribe_candidate`, `submit_assemble`, `burn_subtitles`, `create_review_link`, `get_job_status`, `cancel_job`. Required differences are tracked by workflow stage above, not by local tool equivalence. The test HTTP service was verified live on 2026-11-07 with selfcheck, tools/list, preflight checks, ASR transcription, collision, and cancellation; the 2026-11-11 burn contract is verified separately below.
+Remote tool inventory: the original 13 tools remain unchanged, with the additive 14th tool `confirm_edit_plan`: `videocraft_selfcheck`, `probe_media`, `extract_frames`, `list_directory`, `list_projects`, `storage_probe`, `strict_subtitles`, `transcribe_candidate`, `submit_assemble`, `confirm_edit_plan`, `burn_subtitles`, `create_review_link`, `get_job_status`, `cancel_job`. Existing 13 tool signatures, URI shapes, and error-code behavior are unchanged. Required differences are tracked by workflow stage above, not by local tool equivalence. The test HTTP service was verified live on 2026-11-07 with selfcheck, tools/list, preflight checks, ASR transcription, collision, and cancellation; the 2026-11-11 burn contract is verified separately below.
 
 No "create project directory" tool exists or is needed: write targets create their parent directories at publish time (`mkdir(parents=True)`), and the project directory is determined by the project segment of the URI. Starting a new project only requires a unique project name and a contract-shaped output URI (verified 2026-11-10 against `/opt/videocraft/mcp/videocraft_mcp/tools.py` and `videocraft_core/tasks.py`).
 
@@ -100,7 +100,7 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 ### 审片代理
 
-`create_review_link` 签发的链接以 `[review].site_url` 为前缀；多用户部署下该项指向 Web 控制面 origin，浏览器只访问控制面：`/review`、`/review/media`、`/review/text`、`/review/srt` 全部由控制面**同源**转发（无 Cookie 认证，凭签名）。`/review/media` 的 403 / 206 / 416、`/review/text` 与 `/review/srt` 的 403 / 422 语义不变；链接仍 12 小时有效。13 个工具的签名、URI 形状与错误码集合不变（第 13 个为只读 `list_projects`）。
+`create_review_link` 签发的链接以 `[review].site_url` 为前缀；多用户部署下该项指向 Web 控制面 origin，浏览器只访问控制面：`/review`、`/review/media`、`/review/text`、`/review/srt` 全部由控制面**同源**转发（无 Cookie 认证，凭签名）。`/review/media` 的 403 / 206 / 416、`/review/text` 与 `/review/srt` 的 403 / 422 语义不变；链接仍 12 小时有效。新增第 14 个工具 `confirm_edit_plan`；既有 13 个工具的签名、URI 形状与错误码集合不变（其中 `list_projects` 为只读）。
 
 ### 特权与门禁
 
