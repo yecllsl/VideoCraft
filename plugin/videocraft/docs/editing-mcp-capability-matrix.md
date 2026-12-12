@@ -42,7 +42,7 @@ Storyboard 顶层基本合法键：`title`、`size`、`fps`、`shots`；fps 1–
 
 | 工具 | 入参 | 返回 / 产物 | 关键约束与错误码 |
 |---|---|---|---|
-| `confirm_edit_plan` | `project`、`storyboard`（结构化 dict）、`note=""`（可选） | `ok`、`confirmed`、`digest` | 服务端先校验 source ACL、项目归属与 storyboard，再计算 canonical SHA-256；`submit_assemble` 缺少同用户 / 同项目 / 同 digest 的确认返回 `CONFIRMATION_REQUIRED`。既有 13 工具签名与 URI 形状保持不变；原子消费与入队失败补偿，跨库崩溃窗口见实现验收报告 `BLOCKED_C4` |
+| `confirm_edit_plan` | `project`、`storyboard`（结构化 dict）、`note=""`（可选） | `ok`、`confirmed`、`digest` | 服务端先校验 source ACL、项目归属与 storyboard，再计算 canonical SHA-256；`submit_assemble` 缺少同用户 / 同项目 / 同 digest 的确认返回 `CONFIRMATION_REQUIRED`。既有 13 工具签名与 URI 形状保持不变。确认表落 `jobs.db`：`JobStore` 在单个 `BEGIN IMMEDIATE` 事务内完成确认 SELECT → 消费 → 入队，入队失败整体回滚、确认不消费可复用，无跨库崩溃窗口、无补偿写回 |
 | `videocraft_selfcheck` | 无 | `ok`、`core_ok`、`roots`、`worker`、`capabilities`（`nvenc` / `tools` / `subtitle_namespace` / `asr`）；纯加法字段 `all_ok`、`pools`、`deployment`（`host` / `container`），当 `worker.alive=false` 时另加 `worker_warning=WORKER_UNAVAILABLE` | 预检要求 `ok`、`core_ok`、三根 healthy、worker alive、`asr.status=configured`、`subtitle_namespace=test`；容器化模式下 `asr.status` 由 asr 池 `model_ready` 推导，`pools` 逐池列 `configured` / `alive` / `workers[].model_ready`，见上文「Deployment口径」；兼容模式字段与判定不变 |
 | `probe_media` | `uri` | `media`（`duration`、`size_bytes`、`streams`、`uri`） | 只读；时长用于算尾部空白 |
 | `extract_frames` | `uri`、`n` | 帧预览 | `PREVIEW_TOO_LARGE`（测试环境 1 MiB/帧、6 MiB/总）；普通客户端 SSE 事件上限可能不足；仅辅助判读，拿不到帧不得据此推断画面或停止流程 |
