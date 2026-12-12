@@ -38,8 +38,11 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 两个流程 skill 都引用本节，不在各自文档里复制参数表；工具契约变更只改这里。
 
+Storyboard 顶层基本合法键：`title`、`size`、`fps`、`shots`；fps 1–60。shot 合法键：`video`、`image`、`card`、`text`、`subtitle`、`audio`、`start`、`duration`、`audio_start`、`section`；同源取段时 start = audio_start。明确禁止猜测字段 `version`、`schema_version`、`width`、`end`、`video_uri`、`subtitles`、`srt`。`list_directory` 使用 limit 1–25（默认 25）。`transcribe_candidate` 输出模板为 `nas://projects/test/<项目>/asr/<名>.txt` 与同目录 `nas://projects/test/<项目>/asr/<名>.srt`。
+
 | 工具 | 入参 | 返回 / 产物 | 关键约束与错误码 |
 |---|---|---|---|
+| `confirm_edit_plan` | `project`、`storyboard`（结构化 dict）、`note=""`（可选） | `ok`、`confirmed`、`digest` | 服务端先校验 source ACL、项目归属与 storyboard，再计算 canonical SHA-256；`submit_assemble` 缺少同用户 / 同项目 / 同 digest 的确认返回 `CONFIRMATION_REQUIRED`。既有 13 工具签名与 URI 形状保持不变；原子消费与入队失败补偿，跨库崩溃窗口见实现验收报告 `BLOCKED_C4` |
 | `videocraft_selfcheck` | 无 | `ok`、`core_ok`、`roots`、`worker`、`capabilities`（`nvenc` / `tools` / `subtitle_namespace` / `asr`）；纯加法字段 `all_ok`、`pools`、`deployment`（`host` / `container`），当 `worker.alive=false` 时另加 `worker_warning=WORKER_UNAVAILABLE` | 预检要求 `ok`、`core_ok`、三根 healthy、worker alive、`asr.status=configured`、`subtitle_namespace=test`；容器化模式下 `asr.status` 由 asr 池 `model_ready` 推导，`pools` 逐池列 `configured` / `alive` / `workers[].model_ready`，见上文「Deployment口径」；兼容模式字段与判定不变 |
 | `probe_media` | `uri` | `media`（`duration`、`size_bytes`、`streams`、`uri`） | 只读；时长用于算尾部空白 |
 | `extract_frames` | `uri`、`n` | 帧预览 | `PREVIEW_TOO_LARGE`（测试环境 1 MiB/帧、6 MiB/总）；普通客户端 SSE 事件上限可能不足；仅辅助判读，拿不到帧不得据此推断画面或停止流程 |

@@ -7,6 +7,13 @@ const { ALLOWED, renderTemplate } = require("../render-config.js");
 const { renderWebSkillText, webGateHash, webRedlineHash } = require("../render-web-skill.js");
 
 const ROOT = path.join(__dirname, "..", "..", "..");
+const matrix = fs.readFileSync(path.join(ROOT, "docs/agents/editing-mcp-capability-matrix.md"), "utf8");
+assert.ok(matrix.includes("| `confirm_edit_plan` |"), "matrix must list confirmation tool in quick-reference table");
+for (const forbidden of ["version", "schema_version", "width", "end", "video_uri", "subtitles", "srt"]) {
+  assert.ok(matrix.includes(`\`${forbidden}\``), `matrix missing forbidden field ${forbidden}`);
+}
+assert.ok(matrix.includes("limit 1–25（默认 25）"), "matrix missing pagination range");
+assert.ok(matrix.includes("nas://projects/test/<项目>/asr/<名>.txt"), "matrix missing ASR template");
 const ORIGINAL = {
   "{{SERVER_URL}}": "http://192.168.88.4:8000",
   "{{TOKEN_ENV}}": "VIDEOCRAFT_MCP_TOKEN",
