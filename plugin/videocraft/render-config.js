@@ -51,6 +51,9 @@ function renderConfig(values) {
         },
       },
     },
+    permissions: {
+      "videocraft-remote_confirm_edit_plan": "ask",
+    },
   };
 }
 

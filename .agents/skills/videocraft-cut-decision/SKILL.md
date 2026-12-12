@@ -11,10 +11,10 @@ OpenCode 按 `description` 把本 skill 列入 `<available_skills>`，由 agent 
 
 ## 输入
 
-- 用户侧：经 SMB 看视频、听语音。**agent 能读的是数据，不是声音**；不能真正听音时必须如实写明。口误裁决与校订结果在中间态片子由用户一次确认，不要求逐条判断。
+- 用户侧：<!-- web-omit -->经 SMB 看视频、听语音。<!-- /web-omit -->**agent 能读的是数据，不是声音**；不能真正听音时必须如实写明。口误裁决与校订结果在中间态片子由用户一次确认，不要求逐条判断。
 - 每段话术：`transcribe_candidate` 的 `job.result.words`（词 / start / end / probability）与 `last_word_end`；`probe_media` 的媒体总时长。项目由用户在会话中给出名字、首段 `transcribe_candidate` 提交后服务端自动建目录，不需要先在 OpenCode 里选文件夹（该入口在本控制面固定不可用，处置见 `videocraft-edit` 预检）。
-- 空镜：`probe_media` 时长；入出点由用户看片确认，agent 未目检时不得虚构。列出每段空镜的 **SMB 完整路径 + 时长**，请用户按 `文件名: in–out` 回填；静态图片无法确定对应素材和入出点，必须索取「文件名 + 时间码」。需要联系表时用 `extract_frames` 取帧或经 SMB 看片记录时间码，不依赖服务端 CLI 或 SSH。
-- 帧预览：`extract_frames` 只是可选辅助，且受契约速查中的预览预算限制。拿不到帧时改用 SMB 看片，**不得据此推断画面，也不得把流程停在这里**。
+- 空镜：`probe_media` 时长；入出点由用户看片确认，agent 未目检时不得虚构。<!-- web-omit -->列出每段空镜的 **SMB 完整路径 + 时长**，<!-- /web-omit -->请用户按 `文件名: in–out` 回填；静态图片无法确定对应素材和入出点，必须索取「文件名 + 时间码」。需要联系表时用 `extract_frames` 取帧<!-- web-omit -->或经 SMB 看片记录时间码<!-- /web-omit -->，不依赖服务端 CLI 或 SSH。
+- 帧预览：`extract_frames` 只是可选辅助，且受契约速查中的预览预算限制。拿不到帧时<!-- web-omit -->改用 SMB 看片<!-- /web-omit -->，**不得据此推断画面，也不得把流程停在这里**。
 
 ## 四类删除原因
 
@@ -47,6 +47,8 @@ LLM 依据上下文与领域术语先做词级判断，产出**校订表**（原
 ## 闸门
 
 清单不是「已确认」时，不进入编排与提交，不产生成片。用户一次确认即授权后续自动完成；确认时可以勾掉某个删除项、改写空镜区间或补充核听结论。
+
+统一闸门顺序：判读清单 → 用户确认 → `confirm_edit_plan` → `submit_assemble`。调用 `confirm_edit_plan(project, storyboard, note?)` 传结构化 storyboard、摘要由服务端计算，未确认时 `submit_assemble` 返回 `CONFIRMATION_REQUIRED`。字幕中间态同为「校订表确认后再 `burn_subtitles`」。`videocraft-edit` 只回填实际结果，不得事后补写确认。
 
 话术 ASR 与空镜入出点互不依赖，可并行推进；只有连接 / 预检失败或审批闸门未置位才整体停止。工具失败先原样记录 `error_code` / `error_detail`，不得自行归因后停机。
 

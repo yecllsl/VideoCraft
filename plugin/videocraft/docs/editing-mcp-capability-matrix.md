@@ -22,7 +22,7 @@ Scope: the approved NAS editing workflow, as exposed by the single Streamable HT
 | Script-to-storyboard skeleton | `script_to_storyboard_tool` | Not exposed | Intentionally excluded | Client can prepare/inspect the storyboard; remote assembly accepts validated structured storyboard |
 | Hard-subtitle burn | `burn_subtitles` (core) | `burn_subtitles(video_uri, srt_uri, output_uri)` async job | Remote required | Fixed `nvenc_1080_final` profile, constrained logical URIs, exclusive publish; no remote shell, no SSH; contract tests in development and a real burn in the test env |
 
-Remote tool inventory deployed to the test environment (13 tools): `videocraft_selfcheck`, `probe_media`, `extract_frames`, `list_directory`, `list_projects`, `storage_probe`, `strict_subtitles`, `transcribe_candidate`, `submit_assemble`, `burn_subtitles`, `create_review_link`, `get_job_status`, `cancel_job`. Required differences are tracked by workflow stage above, not by local tool equivalence. The test HTTP service was verified live on 2026-11-07 with selfcheck, tools/list, preflight checks, ASR transcription, collision, and cancellation; the 2026-11-11 burn contract is verified separately below.
+Remote tool inventory: the original 13 tools remain unchanged, with the additive 14th tool `confirm_edit_plan`: `videocraft_selfcheck`, `probe_media`, `extract_frames`, `list_directory`, `list_projects`, `storage_probe`, `strict_subtitles`, `transcribe_candidate`, `submit_assemble`, `confirm_edit_plan`, `burn_subtitles`, `create_review_link`, `get_job_status`, `cancel_job`. Existing 13 tool signatures, URI shapes, and error-code behavior are unchanged. Required differences are tracked by workflow stage above, not by local tool equivalence. The test HTTP service was verified live on 2026-11-07 with selfcheck, tools/list, preflight checks, ASR transcription, collision, and cancellation; the 2026-11-11 burn contract is verified separately below.
 
 No "create project directory" tool exists or is needed: write targets create their parent directories at publish time (`mkdir(parents=True)`), and the project directory is determined by the project segment of the URI. Starting a new project only requires a unique project name and a contract-shaped output URI (verified 2026-11-10 against `/opt/videocraft/mcp/videocraft_mcp/tools.py` and `videocraft_core/tasks.py`).
 
@@ -38,8 +38,11 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 两个流程 skill 都引用本节，不在各自文档里复制参数表；工具契约变更只改这里。
 
+Storyboard 顶层基本合法键：`title`、`size`、`fps`、`shots`；fps 1–60。shot 合法键：`video`、`image`、`card`、`text`、`subtitle`、`audio`、`start`、`duration`、`audio_start`、`section`；同源取段时 start = audio_start。明确禁止猜测字段 `version`、`schema_version`、`width`、`end`、`video_uri`、`subtitles`、`srt`。`list_directory` 使用 limit 1–25（默认 25）。`transcribe_candidate` 输出模板为 `nas://projects/test/<项目>/asr/<名>.txt` 与同目录 `nas://projects/test/<项目>/asr/<名>.srt`。
+
 | 工具 | 入参 | 返回 / 产物 | 关键约束与错误码 |
 |---|---|---|---|
+| `confirm_edit_plan` | `project`、`storyboard`（结构化 dict）、`note=""`（可选） | `ok`、`confirmed`、`digest` | 服务端先校验 source ACL、项目归属与 storyboard，再计算 canonical SHA-256；`submit_assemble` 缺少同用户 / 同项目 / 同 digest 的确认返回 `CONFIRMATION_REQUIRED`。既有 13 工具签名与 URI 形状保持不变。确认表落 `jobs.db`：`JobStore` 在单个 `BEGIN IMMEDIATE` 事务内完成确认 SELECT → 消费 → 入队，入队失败整体回滚、确认不消费可复用，无跨库崩溃窗口、无补偿写回 |
 | `videocraft_selfcheck` | 无 | `ok`、`core_ok`、`roots`、`worker`、`capabilities`（`nvenc` / `tools` / `subtitle_namespace` / `asr`）；纯加法字段 `all_ok`、`pools`、`deployment`（`host` / `container`），当 `worker.alive=false` 时另加 `worker_warning=WORKER_UNAVAILABLE` | 预检要求 `ok`、`core_ok`、三根 healthy、worker alive、`asr.status=configured`、`subtitle_namespace=test`；容器化模式下 `asr.status` 由 asr 池 `model_ready` 推导，`pools` 逐池列 `configured` / `alive` / `workers[].model_ready`，见上文「Deployment口径」；兼容模式字段与判定不变 |
 | `probe_media` | `uri` | `media`（`duration`、`size_bytes`、`streams`、`uri`） | 只读；时长用于算尾部空白 |
 | `extract_frames` | `uri`、`n` | 帧预览 | `PREVIEW_TOO_LARGE`（测试环境 1 MiB/帧、6 MiB/总）；普通客户端 SSE 事件上限可能不足；仅辅助判读，拿不到帧不得据此推断画面或停止流程 |
@@ -69,6 +72,12 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 连接：`http://192.168.88.4:8000/mcp`，`oauth: false` + 静态 Bearer（令牌只在环境变量中，不进文件、命令行、日志）。命名空间 `test`。客户端经 SMB 顺畅访问 NAS 音视频，不安装任何操作系统自带工具以外的工具。
 
+## 确认门禁（2026-12-11）
+
+`confirm_edit_plan(project, storyboard, note?)` 是第 14 个工具。它校验与合成相同的 storyboard 后记录一次确认；`submit_assemble` 必须消费同一 canonical digest，否则返回 `CONFIRMATION_REQUIRED`。canonical JSON 使用 `sort_keys=True, ensure_ascii=False, separators=(",", ":")`，SHA-256 为小写十六进制。确认消费是原子且仅成功入队时消费；入队失败可重试，第二次并发提交被拒。storyboard 合法键为 `title`、`size`、`fps`、`shots` 及 shot 的 `video`、`image`、`card`、`text`、`subtitle`、`audio`、`start`、`duration`、`audio_start`、`section`；`limit` 最大 25，ASR 输出模板为 `nas://projects/test/<项目>/asr/<文件名>.txt` 与同目录 `.srt`，同源取段时 `start` 与 `audio_start` 填同值。
+
+审批 `always` 在 Web 控制面全局降级为 `once`，并审计 plan digest、项目名、镜头数和总时长。
+
 ## 多用户访问（ADR-0008，2026-12-01）
 
 浏览器是唯一入口：用户登录 Web 控制面后使用自己的 OpenCode 容器，MCP 面只服务容器内 Agent。工具契约本身不变，下面四节只描述新增的认证、归属、调度与审片代理语义；`multiuser.toml` 缺失时仍是单令牌兼容模式，原有字段与判定不变。
@@ -94,10 +103,10 @@ Deployment口径（决策 B，2026-11-21）：`videocraft_selfcheck` 的 `pools`
 
 ### 审片代理
 
-`create_review_link` 签发的链接以 `[review].site_url` 为前缀；多用户部署下该项指向 Web 控制面 origin，浏览器只访问控制面：`/review`、`/review/media`、`/review/text`、`/review/srt` 全部由控制面**同源**转发（无 Cookie 认证，凭签名）。`/review/media` 的 403 / 206 / 416、`/review/text` 与 `/review/srt` 的 403 / 422 语义不变；链接仍 12 小时有效。13 个工具的签名、URI 形状与错误码集合不变（第 13 个为只读 `list_projects`）。
+`create_review_link` 签发的链接以 `[review].site_url` 为前缀；多用户部署下该项指向 Web 控制面 origin，浏览器只访问控制面：`/review`、`/review/media`、`/review/text`、`/review/srt` 全部由控制面**同源**转发（无 Cookie 认证，凭签名）。`/review/media` 的 403 / 206 / 416、`/review/text` 与 `/review/srt` 的 403 / 422 语义不变；链接仍 12 小时有效。新增第 14 个工具 `confirm_edit_plan`；既有 13 个工具的签名、URI 形状与错误码集合不变（其中 `list_projects` 为只读）。
 
 ### 特权与门禁
 
-`submit_assemble`、`burn_subtitles` 在 OpenCode UI 中为 `ask`：每次调用先在浏览器里由用户确认（控制面写 `audit(action="approval")`），拒绝则不产生任务。这是 **UI 门禁 + 审计，不是 MCP 安全边界**——MCP 侧真正的越权防线是每用户令牌加项目 / 任务归属。用户管理（建用户、禁用、签发与吊销令牌、改配额、取消与重排任务）只经服务端管理员 CLI，MCP 面不暴露任何管理接口。
+`submit_assemble` 在 OpenCode UI 中为 `allow`，但 MCP 侧要求先调用 `confirm_edit_plan`；`confirm_edit_plan` 为 `ask`，`burn_subtitles` 保持 `ask`。这是 **MCP 确认门禁 + UI 审计，不是项目归属替代**——MCP 侧真正的越权防线仍是每用户令牌加项目 / 任务归属。用户管理（建用户、禁用、签发与吊销令牌、改配额、取消与重排任务）只经服务端管理员 CLI，MCP 面不暴露任何管理接口。
 
 

@@ -11,19 +11,26 @@ OpenCode 按 `description` 把本 skill 列入 `<available_skills>`，由 agent 
 
 ## 0. 运行环境（地址固定，不要改）
 
+<!-- web-omit -->
 本 skill 运行在客户端（Windows 侧）工作目录的 OpenCode V2 项目根；服务端开发环境不参与剪辑流程。
+<!-- /web-omit -->
 
 | 项 | 固定值 |
 |---|---|
+<!-- web-omit -->
 | MCP | 服务端测试环境 `http://192.168.88.4:8000/mcp`；客户端项目根 `opencode.json` 里 `oauth: false` + 静态 Bearer |
 | 令牌 | `opencode.json` 用 `{env:VIDEOCRAFT_MCP_TOKEN}` 引用，**不写进任何文件、命令行或日志** |
+<!-- /web-omit -->
 | 命名空间 | `test` |
 | 素材 | `nas://raw/<项目>/`（只读） |
 | ASR 候选 | `nas://projects/test/<项目>/asr/`（按契约模板写 URI；目录由服务端自动创建，无需预建） |
 | 成片 | `nas://output/test/<项目>/` |
+<!-- web-omit -->
 | NAS SMB | `\\192.168.100.58\videocraft-{raw,projects,output}`（局域网下可顺畅访问音视频；raw 只读） |
+<!-- /web-omit -->
 | 成片规格 | 1920×1080 / 60 fps |
 
+<!-- web-omit -->
 > `oauth: false` 是直连静态 Bearer 的关键，**不要删**；删掉后 OpenCode 会进入 OAuth，而测试环境没有授权服务器，必然卡在 401。
 
 无 IDE MCP 面板时用 PowerShell 静态 Bearer 直连 HTTP：先 `initialize` 并取响应头 `mcp-session-id`，再发无 id 的 `notifications/initialized`，之后 `tools/call` 带 `Mcp-Session-Id`；SSE 响应取 `data:` 行解析。骨架（`TOKEN` 只从环境读，不进文件/命令行）：
@@ -34,10 +41,11 @@ $r=Invoke-WebRequest $u -Method Post -Headers $h -Body '{"jsonrpc":"2.0","id":1,
 $h['Mcp-Session-Id']=([string]$r.Headers['mcp-session-id']).Trim(); $null=Invoke-WebRequest $u -Method Post -Headers $h -Body '{"jsonrpc":"2.0","method":"notifications/initialized"}' -UseBasicParsing
 $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_selfcheck","arguments":{}}}'; $x=Invoke-WebRequest $u -Method Post -Headers $h -Body $j -UseBasicParsing; (($x.Content -split "`n"|?{$_ -like 'data:*'})[0].Substring(5)|ConvertFrom-Json).result.content[0].text
 ```
+<!-- /web-omit -->
 
 ## 1. 预检（干净客户端先跑这一段）
 
-**首次接入或换了客户端环境**：确认令牌已由进程继承、`oauth: false` 仍在、`<available_skills>` 同时列出两个流程 skill、契约文档 `docs/agents/editing-mcp-capability-matrix.md` 存在；IDE 内置 MCP 面板显示「需要认证」时改用 `oauth: false` 的直连客户端（或 PowerShell 静态 Bearer 直连），不要据此判定服务不可用。再确认三处 SMB 共享可读可写（raw 只读）。
+**首次接入**：确认 `<available_skills>` 同时列出两个流程 skill、契约文档 `docs/agents/editing-mcp-capability-matrix.md` 存在。<!-- web-omit -->换了客户端环境时，确认令牌已由进程继承、`oauth: false` 仍在；IDE 内置 MCP 面板显示「需要认证」时改用 `oauth: false` 的直连客户端（或 PowerShell 静态 Bearer 直连），不要据此判定服务不可用。再确认三处 SMB 共享可读可写（raw 只读）。<!-- /web-omit -->
 
 调用 `videocraft_selfcheck`，逐项确认；任一不满足即停止并给出可执行文案（区分未连内网 / 服务未启动 / 令牌无效 / NAS 未挂载 / asr 模型未就绪）：
 
@@ -52,9 +60,11 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 
 ## 2. 审批闸门（不可绕过）
 
-删除清单状态不是「已确认」时，停在判读与草稿：**不调用 `submit_assemble`**。「已确认」只能由用户置位，且必须在合成之前；第 5 步只回填实际结果，不得事后补写确认。
+删除清单状态不是「已确认」时，停在判读与草稿：**不调用 `confirm_edit_plan` 或 `submit_assemble`**。「已确认」只能由用户置位，且必须在合成之前；第 5 步只回填实际结果，不得事后补写确认。
 
 删除清单由 `videocraft-cut-decision` 产出；用户一次确认时可能勾掉删除项或改写空镜区间，以确认后的版本为准。字幕中间态另需用户一次确认（见 3.5）；未确认不得当作定稿字幕。
+
+统一闸门顺序：判读清单 → 用户确认 → `confirm_edit_plan` → `submit_assemble`。调用 `confirm_edit_plan(project, storyboard, note?)` 提交结构化 storyboard，摘要由服务端计算；未通过时 `submit_assemble` 返回 `CONFIRMATION_REQUIRED`，不入队。字幕中间态同为「校订表确认后再 `burn_subtitles`」。第 5 步只回填实际结果，不得事后补写确认。
 
 **硬阻塞与待补信息分开**：只有连接 / 预检 / 上述闸门失败才整体停止。空镜入出点等待用户回填、`extract_frames` 拿不到帧等属于「待补信息」，清单里写「待用户指定」即可继续推进 ASR 与草稿，由一次确认闸门收口；不得因此停掉整条流程。
 
@@ -71,8 +81,10 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 - 校订表由 `videocraft-cut-decision` 产出，写进生成脚本常量；脚本只做词级确定性替换，**不删语音、不改语序、不动原时间轴**。
 - SRT 时间轴从**本次 storyboard** 的 shots `start` / `duration` / 累计起点现算：按「原片 cue 区间 ∩ shot 源区间」映射，被删区间的 cue 自动丢弃；**禁止复用历史偏移值**。
 - **烧录用的 `srt_uri` 必须在 output 根**：测试环境是容器化部署，encode 池只挂 `raw`(ro) + `output`(rw)，**不挂 `projects`**。把 `nas://projects/...` 的 SRT 直接传给 `burn_subtitles`，任务会在 `starting` 阶段就报 `NAS_UNAVAILABLE: root 'projects' not mounted or inaccessible`，不会进入编码、也不会生成成片。这与 `storage_probe` / `list_directory` 正常并不矛盾：那两项跑在 MCP 容器（挂了三根），烧录跑在 encode 容器。
+<!-- web-omit -->
 - 若校订 SRT 源自 `transcribe_candidate` 的 `nas://projects/test/<项目>/asr/` 候选，**先把校订后的 SRT 经 SMB 复制到 `output` 项目目录**（客户端自带文件操作，不装工具），再提交复制后的 `nas://output/test/<项目>/<文件名>.srt`。ASR 候选仍按契约写 `projects`；这一步只改烧录输入，两者不混淆。
-- 浏览器形态（无需 SMB 搬 SRT）：先调 `create_review_link(video_uri, srt_uri)` 签发审片链接（两个 URI 同一项目；链接固定 12 小时、不含令牌），用户在审片页看片并保存字幕修订——修订总是写到所签项目 `output` 根的 `<原名去 -revN>-revN.srt`（即使所签字幕在 `projects` 下）；把生成的 `-revN` 修订路径直接作为 `srt_uri` 调 `burn_subtitles`，不必再复制。
+<!-- /web-omit -->
+- 浏览器形态<!-- web-omit -->（无需 SMB 搬 SRT）<!-- /web-omit -->：先调 `create_review_link(video_uri, srt_uri)` 签发审片链接（两个 URI 同一项目；链接固定 12 小时、不含令牌），用户在审片页看片并保存字幕修订——修订总是写到所签项目 `output` 根的 `<原名去 -revN>-revN.srt`（即使所签字幕在 `projects` 下）；把生成的 `-revN` 修订路径直接作为 `srt_uri` 调 `burn_subtitles`，不必再复制。
 - 硬字幕由远程 `burn_subtitles(video_uri, srt_uri, output_uri)` 完成：`video_uri` 用无字幕母版、`srt_uri` 用上述 output 根的校订 SRT、`output_uri` 用同项目唯一 `.mp4`。服务端固定 `nvenc_1080_final` + 音频 copy，**只经 MCP，不用 SSH / 服务端 CLI**。
 - 提交后轮询 `get_job_status(job_id)`；`state=succeeded` 且 `stage=publishing` 才算烧录完成。`OUTPUT_EXISTS` 换唯一名、`OUTPUT_CONFLICT` 说明同目标已有活跃任务，都不绕开不覆盖约束。
 - 中间态片子 + 外挂 SRT + 校订表一起交付，唯一命名、不覆盖；用户一次确认后才定稿，校订表须可逐条推翻。
@@ -83,14 +95,14 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 
 - 与预检的输出基线比对，确认未覆盖既有文件；记录 job_id、duration、size_bytes。
 - 成片 1920×1080 / 60 fps / 有音轨；时长 ≈ 各保留片段 + 空镜时长之和。
-- 被删区间的语音确实消失、保留段音画同步：用客户端 SMB 看片听音复核，或用 `probe_media` 复核规格；不做过的检查不得宣称做过。
+- 被删区间的语音确实消失、保留段音画同步：<!-- web-omit -->用客户端 SMB 看片听音复核，或<!-- /web-omit -->用 `probe_media` 复核规格；不做过的检查不得宣称做过。
 - 字幕中间态：抽查校订后 SRT 无残留错词、尾部 cue 落在成片时长内；可用 `extract_frames` 抽帧比较母版与硬字幕版的底部 / 顶部像素差异，确认字幕确实烧上且只出现在有字幕时段。
 
 ## 5. 记录与清理
 
 回填删除清单的实际执行结果、成片路径 / 大小 / 时长、任务 ID、方案偏差与待定项；更新 `.scratch/` 进度台账。清理中间预览与临时产物，保留审批记录、候选稿与判读证据。
 
-验收产生的临时目录用服务端受控 `rm` 清理（运维动作，不属于剪辑步骤；剪辑仍只经 MCP）。客户端 SMB 对 UNC 路径的删除若被安全删除守卫拒绝，保留产物并在台账记路径，不重试等价删除。
+验收产生的临时目录用服务端受控 `rm` 清理（运维动作，不属于剪辑步骤；剪辑仍只经 MCP）。<!-- web-omit -->客户端 SMB 对 UNC 路径的删除若被安全删除守卫拒绝，保留产物并在台账记路径，不重试等价删除。<!-- /web-omit -->
 
 ## 常见故障
 
@@ -101,10 +113,12 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 | `INVALID_URI` 且 detail 给出 `nas://raw/<path>` 或 `nas://projects` / `nas://output` 的项目级形状 | 非 `raw` 根只给到 namespace 一级（如 `nas://output/test`）；按 detail 的形状补上项目名。**这是 URI 结构校验，不是写入权限故障** |
 | `INVALID_URI` 且 detail 给出 `nas://projects/test/<项目>/<文件名>.txt` 与 `.srt` 形状 | 候选输出 URI 结构不合规：层级不足、`namespace` 段错、两个输出不同目录或后缀不对。按契约速查模板写 `nas://projects/test/<项目>/asr/<文件名>.txt` + 同目录 `.srt`；**与项目目录是否存在无关，不要去建目录、改路径或改写到 `output`** |
 | `TRANSCRIBE_FAILED` 且 detail 含 `no audio track` | 素材无音轨：记为「无语音」，不重试、不按服务故障排查，跳过该素材的 ASR 继续流程 |
+<!-- web-omit -->
 | `NAS_UNAVAILABLE` / `root 'projects' not mounted or inaccessible` | encode 池不挂 `projects`，烧录的 `srt_uri` 落在 `nas://projects/...`，**不是 NAS 整体故障**：先不要查挂载或令牌。把校订 SRT 经 SMB 复制到 output 项目目录（如 `\\192.168.100.58\videocraft-output\test\<项目>\<文件名>.srt`），改用 `nas://output/test/<项目>/<文件名>.srt` 重新提交，`output_uri` 另取唯一名，不重试同一目标 |
+<!-- /web-omit -->
 | `worker_warning=WORKER_UNAVAILABLE` | 容器化模式目标 kind 所属池无存活 worker；`ok:true` **不代表健康受理**。查 `selfcheck.pools` 对应池 `alive`/`workers[].model_ready`，等待或由运维重启该池后重查任务；不要重复提交同一目标 |
 | `TOOL_TIMEOUT` | CPU 冷加载 >60s；服务端 `sync_tool_timeout_seconds` 应为 180；超时后 worker 仍可能随后发布结果，重试前先查目标 |
-| `PREVIEW_TOO_LARGE` / SSE 事件超限 | 高分辨率帧超过预览预算；减少 `n` 重试或经 SMB 看片；不据此推断画面，也不因此停止流程 |
+| `PREVIEW_TOO_LARGE` / SSE 事件超限 | 高分辨率帧超过预览预算；减少 `n` 重试<!-- web-omit -->或经 SMB 看片<!-- /web-omit -->；不据此推断画面，也不因此停止流程 |
 | `OUTPUT_EXISTS` / `OUTPUT_CONFLICT` / `INVALID_STORYBOARD` | 独占创建或 storyboard 字段 / 取值不合契约；换唯一命名或按契约速查修正字段。`OUTPUT_CONFLICT` 表示同目标已有活跃任务，轮询该任务而不是重复提交 |
 | 客户端打不开 NAS | 检查是否接入该 LAN / VPN；改由服务端核验，并在交付记录写明限制 |
 | skill 没出现在 `<available_skills>` | 确认路径、文件名 `SKILL.md`、frontmatter 的 `name` / `description`，且 `permission.skill` 未设 `deny` |
