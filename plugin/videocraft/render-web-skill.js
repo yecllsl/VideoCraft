@@ -71,10 +71,47 @@ function renderAll(root = path.join(__dirname, "..", "..")) {
   return results;
 }
 
+// 只读验收：复用同一渲染函数比对生成物，返回缺失 / 陈旧项；不建目录、不写文件、不改源。
+function checkAll(root = path.join(__dirname, "..", "..")) {
+  const stale = [];
+  for (const id of IDS) {
+    const src = path.join(root, ".agents", "skills", id, "SKILL.md");
+    const dest = path.join(root, "plugin", "videocraft", "web-skills", id, "SKILL.md");
+    let expected;
+    try {
+      expected = renderWebSkillText(fs.readFileSync(src, "utf8"), WEB_VALUES);
+    } catch (e) {
+      stale.push(`${id}: unreadable source (${e.message})`);
+      continue;
+    }
+    let actual;
+    try {
+      actual = fs.readFileSync(dest, "utf8");
+    } catch {
+      stale.push(`${id}: missing generated artifact (${path.basename(dest)})`);
+      continue;
+    }
+    if (actual !== expected) {
+      stale.push(`${id}: stale generated artifact (${path.basename(dest)})`);
+    }
+  }
+  return stale;
+}
+
 if (require.main === module) {
-  for (const { id, dest } of renderAll()) {
-    console.log(`render-web-skill: ${id} -> ${dest}`);
+  if (process.argv.includes("--check")) {
+    const stale = checkAll();
+    if (stale.length) {
+      for (const item of stale) console.error(`render-web-skill: stale: ${item}`);
+      process.exitCode = 1;
+    } else {
+      for (const id of IDS) console.log(`render-web-skill: ${id} in sync`);
+    }
+  } else {
+    for (const { id, dest } of renderAll()) {
+      console.log(`render-web-skill: ${id} -> ${dest}`);
+    }
   }
 }
 
-module.exports = { renderWebSkillText, webGateHash, webRedlineHash, stripWebOmit, renderAll, IDS };
+module.exports = { renderWebSkillText, webGateHash, webRedlineHash, stripWebOmit, renderAll, checkAll, IDS };

@@ -15,7 +15,7 @@ Web 形态（ADR-0008）把每用户 OpenCode 容器的 `skill.use` / `plugin.us
 3. **只放行两个 skill ID**：`skill.use: * → deny` 保留在前，其后 append `videocraft-edit` / `videocraft-cut-decision` allow；用 `[policy] web_skills_enabled`（默认 false）灰度，关闭即回到「无 skill」状态。
 4. **服务端方案确认门禁**：新增第 14 个工具 `confirm_edit_plan(project, storyboard, note?)`（传结构化 storyboard，摘要由服务端算——Web 无 shell/execute，agent 不能自己算 SHA-256）；新增错误码 `CONFIRMATION_REQUIRED`；`submit_assemble` 入队前校验绑定 storyboard canonical digest 的确认记录，校验与消费同事务、消费点为成功入队；`submit_assemble` 由 `ask` 改 `allow`，`confirm_edit_plan` 进 `ASK_TOOLS`；控制面把审批 `always` 全局降级为 `once`。
 5. **契约兜底**：storyboard 合法字段与 `list_directory` 的 `limit≤25` 写进工具 `description`，正文仍只在能力矩阵；plugin 副本逐字同步（A15）。
-6. **既有工具不回归**：12 个工具的签名、URI 形状、错误码与 worker 契约不变；本 ADR 纯加法新增 1 工具 + 1 错误码。
+6. **既有工具不回归**：当时基线 13 个工具的签名、URI 形状、错误码与 worker 契约不变；本 ADR 在当时 13 个工具基线上纯加法新增第 14 个工具（`confirm_edit_plan`），新增后 14 个工具 + 1 错误码。当前事实：当前工具面 14 个。
 
 ## 被否方案
 
@@ -28,7 +28,7 @@ Web 形态（ADR-0008）把每用户 OpenCode 容器的 `skill.use` / `plugin.us
 - ADR-0008 的「无插件」继续成立；「无 skill」口径修订为「仅两个 VideoCraft skill 只读白名单、管理员预装、策略显式放行」，其设计 spec 里「skills = 仅 VideoCraft、skill ID 白名单」的原始意图终于落地。
 - 能力矩阵新增第 14 工具与 `CONFIRMATION_REQUIRED`；`plugin/videocraft/docs/` 只读副本同步；release-gate 从整文件哈希改为两段式校验。
 - Web 审批卡对 `confirm_edit_plan` / `burn_subtitles` 不再提供永久放行；用户确认对象是删除清单（客户端现状一致），storyboard 作为执行产物由服务端摘要（镜头数 / 总时长 / 项目名）展示并绑定 digest。
-- 灰度开关默认关闭，发布后需显式开启；回滚一级关开关、二级撤 allow/挂载，不触碰 MCP 12 工具与 worker 池拓扑。
+- 灰度开关默认关闭，发布后需显式开启；回滚一级关开关、二级撤 allow/挂载，不触碰当时基线 13 个工具（新增确认工具后为 14 个）与 worker 池拓扑。
 - 新增 `control.db` 表为纯加法，无破坏性 schema 变更；容器隔离、项目/任务归属、每用户 token 与公平队列仍是真正安全边界，`ask` 仍不是抗篡改门禁。（2026-12-13 更正：确认表最终落在 `jobs.db` 的 `edit_confirmations`，与入队同事务；`control.db` 只保留账号与项目归属。）
 
 ## 复核触发条件

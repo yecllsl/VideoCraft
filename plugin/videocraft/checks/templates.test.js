@@ -24,7 +24,7 @@ const ORIGINAL = {
 // 两段式 BASELINE：客户端目标锁整文件哈希 + 模板可复现源；web 目标锁按标题边界提取的
 // 闸门段 / 红线段哈希。闸门段允许增补 confirm_edit_plan 调用行，其余 locked 文本与红线约束逐字不变。
 const BASELINE = {
-  ".agents/skills/videocraft-edit/SKILL.md": "f8f36958b710dee52680be7c2a676e233c4ba8da47455e13e6401fd7d23d131c",
+  ".agents/skills/videocraft-edit/SKILL.md": "1c07eee36379322c8b126824007d2c139be8486d3729905b6c6c9ae6a13fd5c6",
   ".agents/skills/videocraft-cut-decision/SKILL.md": "52e374d0efd6ce3c6ebdd9a458dbe9776b5cfa3ff650ad33443c442b2d005dda",
 };
 const REQUIRED_TOKENS = {
@@ -111,5 +111,93 @@ assert.throws(
   /illegal template token/,
   "白名单外 token 必须抛错"
 );
+
+// ---- 契约一致性与确认链路加固（T1 静态验收） -------------------------
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+const matrixCopy = read("plugin/videocraft/docs/editing-mcp-capability-matrix.md");
+const readme = read("plugin/videocraft/README.md");
+const tutorial = read("docs/用户教程-网页版剪辑.md");
+const glossary = read("GLOSSARY.md");
+const adr0009 = read("docs/adr/0009-web-skill-parity-and-plan-confirmation.md");
+const editSourceText = read(SOURCES[0]);
+const editWebText = read("plugin/videocraft/web-skills/videocraft-edit/SKILL.md");
+
+// A1：现态 14；历史带日期的 12/13 增量保留，不做全局数字封禁。
+assert.ok(matrix.includes("当前远程工具共 14 个"), "matrix: 当前工具数必须是 14");
+assert.ok(matrix.includes("第 14 个"), "matrix: 必须点名第 14 个工具");
+assert.ok(adr0009.includes("当时基线 13 个工具"), "ADR-0009: 13 必须标注为当时基线");
+assert.ok(adr0009.includes("新增后 14 个工具"), "ADR-0009: 新增后为 14");
+assert.ok(adr0009.includes("当前工具面 14"), "ADR-0009: 当前事实为 14");
+assert.ok(readme.includes("14 个 MCP 工具"), "README: 当前加载 14 个工具");
+assert.ok(readme.includes("confirm_edit_plan"), "README: 列出 confirm_edit_plan");
+for (const [name, text] of [["源 skill", editSourceText], ["Web skill", editWebText]]) {
+  assert.ok(text.includes("14 个工具（含"), `${name}: 预检工具数必须为 14`);
+}
+assert.ok(matrix.includes("2026-11-30 increment adds the 12th tool"), "matrix: 带日期的 12 工具历史必须保留");
+assert.ok(matrix.includes("13th tool"), "matrix: 带日期的 13 工具历史必须保留");
+
+// A2：先确认再合成，submit 不依赖永久放行，burn 逐次审批。
+assert.ok(tutorial.includes("先 `confirm_edit_plan` 确认方案，再 `submit_assemble`"), "tutorial: 缺少先确认再合成顺序");
+assert.ok(tutorial.includes("不依赖 UI 永久放行"), "tutorial: submit 不得依赖永久放行");
+assert.ok(tutorial.includes("`burn_subtitles` 每次仍"), "tutorial: burn 必须逐次审批");
+assert.ok(tutorial.includes("已全局降级为 `once`"), "tutorial: always 已降级口径");
+assert.ok(!/总是允许[^\n]*以后同类调用不再问/.test(tutorial), "tutorial: 不得把「总是允许」写成当前可用能力");
+
+// A3：note / 确认写入失败的权威口径，源与副本一致。
+for (const [name, text] of [["matrix 源", matrix], ["随包副本", matrixCopy]]) {
+  assert.ok(text.includes("`note` 为可选调用方注释，当前不持久化、不参与 digest、不是审计证据"), `${name}: 缺少 note 非持久化语义`);
+  assert.ok(text.includes("写入失败（`JobsError` 或未分类存储异常）时返回脱敏的 `INTERNAL_ERROR`，不创建任务"), `${name}: 缺少确认写入 INTERNAL_ERROR 口径`);
+}
+assert.equal(matrix, matrixCopy, "矩阵源与随包副本必须逐字一致");
+
+// A3：GLOSSARY 审片 read/write scope，不写公开工具 scope 入参。
+assert.ok(glossary.includes("`read`（看片、读字幕）"), "GLOSSARY: 必须描述 read scope");
+assert.ok(glossary.includes("`write`（另允许保存 `-revN` 修订）"), "GLOSSARY: 必须描述 write scope");
+assert.ok(glossary.includes("`create_review_link` 当前签发 `write`，2026-12-13 之前签发的旧链接按 `read`"), "GLOSSARY: 必须写明签发/旧链接口径");
+assert.ok(!glossary.includes("create_review_link(scope="), "GLOSSARY: 不得宣称公开 scope 入参");
+
+// A2 Web 泄漏边界：客户端专属 401 排障须剥离，通用契约错误仍保留。
+assert.ok(!editWebText.includes("401 / 工具列表为空"), "Web: 客户端专属 401 排障必须被 web-omit 剥离");
+assert.ok(editWebText.includes("`INVALID_URI`"), "Web: 通用工具错误说明仍须保留");
+
+// 只读 checkAll 接缝：当前仓库同步；临时 fixture 报告缺失/陈旧且不写文件。
+const { checkAll } = require("../render-web-skill.js");
+assert.equal(typeof checkAll, "function", "render-web-skill: 必须导出纯只读 checkAll");
+assert.deepEqual(checkAll(ROOT), [], "checkAll: 当前仓库必须同步");
+
+function treeSnapshot(dir) {
+  const out = [];
+  (function walk(d, rel) {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = path.join(d, e.name);
+      const r = rel ? path.join(rel, e.name) : e.name;
+      if (e.isDirectory()) walk(p, r);
+      else out.push(`${r}:${crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")}`);
+    }
+  })(dir, "");
+  return out;
+}
+const os = require("node:os");
+const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "vc-checkall-"));
+try {
+  const srcDir = path.join(fixture, ".agents", "skills", "videocraft-edit");
+  const genDir = path.join(fixture, "plugin", "videocraft", "web-skills", "videocraft-edit");
+  fs.mkdirSync(srcDir, { recursive: true });
+  fs.mkdirSync(genDir, { recursive: true });
+  fs.writeFileSync(path.join(srcDir, "SKILL.md"), "# T\n\nhello\n", "utf8");
+  const genFile = path.join(genDir, "SKILL.md");
+  fs.writeFileSync(genFile, "# T\n\nstale\n", "utf8");
+  const before = treeSnapshot(fixture);
+  const stale = checkAll(fixture);
+  assert.ok(stale.some((s) => s.includes("videocraft-edit")), "checkAll: 陈旧生成物必须被报告");
+  assert.deepEqual(treeSnapshot(fixture), before, "checkAll: 检查不得改动 fixture 文件字节或目录结构");
+  fs.rmSync(genFile);
+  const beforeMissing = treeSnapshot(fixture);
+  const missing = checkAll(fixture);
+  assert.ok(missing.some((s) => s.includes("videocraft-edit")), "checkAll: 缺失生成物必须被报告");
+  assert.deepEqual(treeSnapshot(fixture), beforeMissing, "checkAll: 缺失检查不得写文件");
+} finally {
+  fs.rmSync(fixture, { recursive: true, force: true });
+}
 
 console.log("templates: ok");
