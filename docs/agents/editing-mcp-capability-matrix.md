@@ -53,7 +53,7 @@ Storyboard 顶层基本合法键：`title`、`size`、`fps`、`shots`；fps 1–
 | `strict_subtitles` | `video_uri`、`text`、`output_uri` | `cues`、`warnings`、`needs_review` | 目标须 `nas://projects/test/` 下 `.srt`；服务端已改为入队后同步等待（工具签名、`sync_tool_timeout_seconds` 超时、响应结构、`SUBTITLE_FAILED` / `JOB_CANCELLED` / `TOOL_TIMEOUT` 错误码全部不变），`status` 仍为 `needs_review`；本次智能剪辑范围外（后续） |
 | `submit_assemble` | `storyboard`（dict）、`output_uri`、`overwrite=false` | `job_id` / `state=queued` | 顶层 `title` / `size`（固定 `[1920,1080]`）/ `fps`（1–60，成片用 60）/ `shots`；shot 允许 `video`、`image`、`card`、`text`、`subtitle`、`audio`、`start`、`duration`、`audio_start`、`section`。`start` 是画面入点，`audio_start`（默认 0）是音频入点，**同源取段时两者填同值**，`duration` 为该镜头成片时长；`output_uri` 必须 `.mp4`；`OUTPUT_EXISTS` / `INVALID_STORYBOARD` / `TOO_MANY_SHOTS` / `STORYBOARD_TOO_LARGE` |
 | `burn_subtitles` | `video_uri`、`srt_uri`、`output_uri` | `job_id` / `state=queued`；成功后 `job.result` 含 `output_uri`、`profile`、`duration`、`size_bytes` | 母版须 `nas://output/test/<项目>/*.mp4`；SRT 须同一项目 `output` 下 `.srt`（`projects` 仅在宿主兼容模式接受；**容器化部署下 encode 池不挂 `projects`，提交 `projects` SRT 立即返回 `INVALID_URI` 且不入队，detail 指向 output 根与审片修订 `-revN.srt`**）；输出须 `nas://output/test/<项目>/<唯一>.mp4`。固定 `nvenc_1080_final` + 音频 copy，不暴露 profile / 样式 / 任意路径；三段 URI 首段均须为 `test` 且项目名一致；固定不覆盖。错误码 `INVALID_URI` / `ASSET_NOT_FOUND` / `OUTPUT_EXISTS` / `OUTPUT_CONFLICT` / `ASSEMBLE_FAILED`（沿用渲染失败码）；提交后轮询 `get_job_status`，`state=succeeded` 且 `stage=publishing` 才算完成 |
-| `create_review_link` | `video_uri`、`srt_uri` | `url`、`expires_at`（ISO-8601 UTC），并回显 `video_uri` / `srt_uri` | 两个 URI 必须同一项目（`<namespace>/<项目>`）；视频为该项目的 `output` 下 `.mp4` 或 `raw` 下视频；字幕为该项目的 `projects` 或 `output` 下 `.srt`；不合规 `INVALID_URI`；链接固定 **12 小时**有效；链接不含令牌 |
+| `create_review_link` | `video_uri`、`srt_uri` | `url`、`expires_at`（ISO-8601 UTC），并回显 `video_uri` / `srt_uri` | 两个 URI 必须同一项目（`<namespace>/<项目>`）；视频为该项目的 `output` 下 `.mp4` 或 `raw` 下视频；字幕为该项目的 `projects` 或 `output` 下 `.srt`；不合规 `INVALID_URI`；链接固定 **12 小时**有效；链接不含令牌；链接携带 `scope`，本工具签发 `write`（可在审片页保存字幕修订） |
 | `get_job_status` | `job_id` | `job`（`state`、`stage`、`result`、`error_code`、`error_detail`、`attempts`…） | 终态 `succeeded` / `failed` / `cancelled`；合成须 `state=succeeded` 且 `stage=publishing`；`attempts` 为纯加法整数，初始 1，白名单暂态失败在 worker 内最多再试 2 次（固定 30 秒间隔），同一 `job_id`、全程 `running`，`publish_failed` / `interrupted` 不重试 |
 | `cancel_job` | `job_id` | `ok` / `state` / `accepted` | queued 任务原子取消且不产生产物 |
 
@@ -66,9 +66,9 @@ Storyboard 顶层基本合法键：`title`、`size`、`fps`、`shots`；fps 1–
 | `/review` | 静态外壳页 | 公开，仅承载审片 UI |
 | `/review/media` | 只放行所签视频 | 带 Range：单段 **206**、不可满足 **416**；不带 Range：**200** |
 | `/review/text` | 返回所签项目内的字幕文本（`.srt` / `.txt`） | 上限 **1 MiB** |
-| `/review/srt` | 保存字幕修订 | UTF-8、上限 **1 MiB**、必须可解析为 SRT、独占创建 `-revN`；修订总是写到**所签项目 `output` 根**的 `<原名去 -revN>-revN.srt`（即使所签字幕本身在 `projects` 下），使 ASR 候选可直接修订并烧录 |
+| `/review/srt` | 保存字幕修订 | UTF-8、上限 **1 MiB**、必须可解析为 SRT、独占创建 `-revN`；修订总是写到**所签项目 `output` 根**的 `<原名去 -revN>-revN.srt`（即使所签字幕本身在 `projects` 下），使 ASR 候选可直接修订并烧录；只接受 `scope=write` 的链接，`read` 链接保存返回 **403** |
 
-签名缺失 / 错误 / 过期、越出所签项目或扩展名不符 → **403**；内容不合法或超过 1 MiB → **422**。审片链接固定 **12 小时**有效，且不含令牌。链接中的站点基址取服务端 `[review].site_url`，缺失时按 `[mcp_http]` 的 host/port 推导；经反向代理或 SSH 隧道访问时把对外地址写进该项配置。
+签名缺失 / 错误 / 过期、越出所签项目、扩展名不符或 `scope` 不足 → **403**；内容不合法或超过 1 MiB → **422**。审片链接固定 **12 小时**有效，且不含令牌。2026-12-13 起链接携带 `scope`（`read` / `write`，`create_review_link` 签发 `write`）；该日之前签发的旧链接按 `read` 验签，只能看片与读字幕，保存字幕 403，最长 12 小时后自然失效。链接中的站点基址取服务端 `[review].site_url`，缺失时按 `[mcp_http]` 的 host/port 推导；经反向代理或 SSH 隧道访问时把对外地址写进该项配置。
 
 连接：`http://192.168.88.4:8000/mcp`，`oauth: false` + 静态 Bearer（令牌只在环境变量中，不进文件、命令行、日志）。命名空间 `test`。客户端经 SMB 顺畅访问 NAS 音视频，不安装任何操作系统自带工具以外的工具。
 

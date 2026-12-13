@@ -29,7 +29,7 @@ Web 形态（ADR-0008）把每用户 OpenCode 容器的 `skill.use` / `plugin.us
 - 能力矩阵新增第 14 工具与 `CONFIRMATION_REQUIRED`；`plugin/videocraft/docs/` 只读副本同步；release-gate 从整文件哈希改为两段式校验。
 - Web 审批卡对 `confirm_edit_plan` / `burn_subtitles` 不再提供永久放行；用户确认对象是删除清单（客户端现状一致），storyboard 作为执行产物由服务端摘要（镜头数 / 总时长 / 项目名）展示并绑定 digest。
 - 灰度开关默认关闭，发布后需显式开启；回滚一级关开关、二级撤 allow/挂载，不触碰 MCP 12 工具与 worker 池拓扑。
-- 新增 `control.db` 表为纯加法，无破坏性 schema 变更；容器隔离、项目/任务归属、每用户 token 与公平队列仍是真正安全边界，`ask` 仍不是抗篡改门禁。
+- 新增 `control.db` 表为纯加法，无破坏性 schema 变更；容器隔离、项目/任务归属、每用户 token 与公平队列仍是真正安全边界，`ask` 仍不是抗篡改门禁。（2026-12-13 更正：确认表最终落在 `jobs.db` 的 `edit_confirmations`，与入队同事务；`control.db` 只保留账号与项目归属。）
 
 ## 复核触发条件
 
