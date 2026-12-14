@@ -80,6 +80,7 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 
 - 校订表由 `videocraft-cut-decision` 产出，写进生成脚本常量；脚本只做词级确定性替换，**不删语音、不改语序、不动原时间轴**。
 - SRT 时间轴从**本次 storyboard** 的 shots `start` / `duration` / 累计起点现算：按「原片 cue 区间 ∩ shot 源区间」映射，被删区间的 cue 自动丢弃；**禁止复用历史偏移值**。
+- **SRT 一律 UTF-8 无 BOM**：校订脚本与任何另存 / 复制都显式按 UTF-8 读写、不写 BOM。Windows 上禁止用默认编码的 `>` / `Out-File` 或「另存为 ANSI / UTF-8 with BOM」产出 SRT——UTF-8 中文字节若被按 GBK/GB18030 或 Latin-1 解码后重写，就变成 `鍡?` / `å¤§å®¶å¥½` 这类 mojibake，烧进成片后全片乱码，而 `burn_subtitles` 不报错。烧录前回读待烧 SRT：以 UTF-8 解码不得出现 U+FFFD 或上述 mojibake 特征、首字节不得为 `EF BB BF`；存疑时与 `transcribe_candidate` 的干净候选比对后重生成。
 - **烧录用的 `srt_uri` 必须在 output 根**：测试环境是容器化部署，encode 池只挂 `raw`(ro) + `output`(rw)，**不挂 `projects`**。把 `nas://projects/...` 的 SRT 直接传给 `burn_subtitles`，任务会在 `starting` 阶段就报 `NAS_UNAVAILABLE: root 'projects' not mounted or inaccessible`，不会进入编码、也不会生成成片。这与 `storage_probe` / `list_directory` 正常并不矛盾：那两项跑在 MCP 容器（挂了三根），烧录跑在 encode 容器。
 <!-- web-omit -->
 - 若校订 SRT 源自 `transcribe_candidate` 的 `nas://projects/test/<项目>/asr/` 候选，**先把校订后的 SRT 经 SMB 复制到 `output` 项目目录**（客户端自带文件操作，不装工具），再提交复制后的 `nas://output/test/<项目>/<文件名>.srt`。ASR 候选仍按契约写 `projects`；这一步只改烧录输入，两者不混淆。
@@ -96,7 +97,7 @@ $j='{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"videocraft_s
 - 与预检的输出基线比对，确认未覆盖既有文件；记录 job_id、duration、size_bytes。
 - 成片 1920×1080 / 60 fps / 有音轨；时长 ≈ 各保留片段 + 空镜时长之和。
 - 被删区间的语音确实消失、保留段音画同步：<!-- web-omit -->用客户端 SMB 看片听音复核，或<!-- /web-omit -->用 `probe_media` 复核规格；不做过的检查不得宣称做过。
-- 字幕中间态：抽查校订后 SRT 无残留错词、尾部 cue 落在成片时长内；可用 `extract_frames` 抽帧比较母版与硬字幕版的底部 / 顶部像素差异，确认字幕确实烧上且只出现在有字幕时段。
+- 字幕中间态：抽查校订后 SRT 无残留错词、尾部 cue 落在成片时长内；可用 `extract_frames` 抽帧比较母版与硬字幕版的底部 / 顶部像素差异，确认字幕确实烧上且只出现在有字幕时段。抽查须同时确认中文可读（不是 `鍡?` / `å¤§å®¶å¥½` 一类乱码）且文件无 UTF-8 BOM；发现乱码即按 §3.5 重生成，不以「文件存在 / 烧录成功」当作字幕合格。
 
 ## 5. 记录与清理
 

@@ -24,8 +24,8 @@ const ORIGINAL = {
 // 两段式 BASELINE：客户端目标锁整文件哈希 + 模板可复现源；web 目标锁按标题边界提取的
 // 闸门段 / 红线段哈希。闸门段允许增补 confirm_edit_plan 调用行，其余 locked 文本与红线约束逐字不变。
 const BASELINE = {
-  ".agents/skills/videocraft-edit/SKILL.md": "1c07eee36379322c8b126824007d2c139be8486d3729905b6c6c9ae6a13fd5c6",
-  ".agents/skills/videocraft-cut-decision/SKILL.md": "52e374d0efd6ce3c6ebdd9a458dbe9776b5cfa3ff650ad33443c442b2d005dda",
+  ".agents/skills/videocraft-edit/SKILL.md": "a32c9be80c55f9cbbc54129cb2d62964327491976417dfcfc1a288f79089b509",
+  ".agents/skills/videocraft-cut-decision/SKILL.md": "0561d4edffd296ab579478f5f7c6896e3e99e249ac91ad787602fb4042788d67",
 };
 const REQUIRED_TOKENS = {
   ".agents/skills/videocraft-edit/SKILL.md": ["{{SERVER_URL}}", "{{TOKEN_ENV}}", "{{SMB_HOST}}"],
